@@ -32,3 +32,10 @@ verified observations and human-approved decisions are distinct (`assurance` fie
 The event store stays correct under a storm of duplicates, malformed/garbage events (rejected and
 recorded, never silently dropped), out-of-order delivery (ordered by each event's own timestamp),
 and partial availability (one subsystem silent).
+
+## Adversarial rounds (bonus §4)
+- **Concept drift** (`blue/app/triad_blue/drift.py`, B-EVAL-04): modified variants the rules were not
+  tuned for (slow spray under threshold, AES Kerberoast, padded-entropy DNS tunnel). The system **fails
+  safe** — undetected variants trigger no disruptive auto-containment, and the blind spot is explained.
+- **Closed-loop evasion** (`integration/triad_integration/closed_loop.py`, I-ADV-01): Red evades Blue;
+  Blue fails safe; GRC raises residual risk to reflect the unverified exposure rather than hiding it.
