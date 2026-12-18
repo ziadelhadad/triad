@@ -17,3 +17,13 @@ Coming next: RAG ingestion + cross-framework mapping engine (Pillar I, §3), and
 ```bash
 python -m pytest grc/tests -q
 ```
+## RAG + cross-framework mapping (grc/4-rag-mapping-engine)
+| File | Requirement | Purpose |
+|---|---|---|
+| `standards/catalogue.json` | G-ING-02 | Control excerpts + concept tags for ISO 27001/42001, PCI-DSS, GDPR, PDPL, NIST 800-53 |
+| `rag.py` | G-ING-01, G-MAP-06 | Pluggable-embedding RAG store; lexical fallback offline; ingests unseen uploaded documents into retrievable requirements |
+| `mapping.py` | G-MAP-01..09 | Concept-based relationship classification (equivalent/overlapping/partial/framework-specific) with rationale + evidence; many-to-many; gap detection; **GDPR-erasure vs PDPL-retention conflict**; auditable trace |
+
+Mapping is concept-based, not keyword-based: lexical similarity is reported separately, never used
+as the basis for a claim. Paywalled standard text (ISO, PCI) is summarised; licensed full text can
+be dropped into `catalogue.json` or ingested as a document.
