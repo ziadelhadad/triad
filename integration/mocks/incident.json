@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "event_id": "b2e7d0c4-81aa-4f3e-9c6d-5a4b3c2d1e0f",
+  "event_type": "blue.incident",
+  "source": "blue",
+  "produced_at": "2026-12-18T13:07:40Z",
+  "exercise_run_id": "EXR-20261218-A7K2",
+  "provenance": {"producer_version": "blue-pipeline 0.1.0", "derived_from": ["FND-0A1B2C3D4E5F", "alert:ALR-5531"]},
+  "payload": {
+    "incident_id": "INC-7C8D9E0F1A2B",
+    "exercise_run_id": "EXR-20261218-A7K2",
+    "target_asset": "AST-WEB-SHOP",
+    "mitre_technique_id": "T1550.004",
+    "related_finding_ids": ["FND-0A1B2C3D4E5F"],
+    "mttd_sec": 41.2,
+    "mttc_sec": 96.0,
+    "mttr_sec": null,
+    "containment_action": "block_ip",
+    "containment_vendor": "fortigate",
+    "approved_by": "habiba (SOC lead)",
+    "residual_status": "contained",
+    "confidence": 0.87,
+    "explanation": {
+      "summary": "Same session cookie used from two client IPs 3 s apart, followed by a checkout with negative line total.",
+      "evidence": [
+        {"source": "nilecart-shop access log", "detail": "sid=...9f2 from 10.50.30.5 then 10.50.66.6 within 3 s", "event_ref": "evt-88121"},
+        {"source": "fortigate traffic log", "detail": "10.50.66.6 -> 10.50.20.10:3000 47 req/min, srcintf=port2", "event_ref": "evt-88140"}
+      ],
+      "top_features": [{"feature": "session_ip_change_rate", "contribution": 0.41}, {"feature": "negative_amount_flag", "contribution": 0.33}],
+      "rule_ids": ["RULE-SESSION-HIJACK-01"]
+    },
+    "assurance": "human_approved",
+    "detected_at": "2026-12-18T13:05:51Z"
+  }
+}

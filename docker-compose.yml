@@ -1,0 +1,58 @@
+# TRIAD — one-command lab. Everything (Red, Blue, GRC, targets, lab hosts) runs here;
+# EVE-NG is NOT used (docs/adr/0001). Profiles keep laptops usable:
+#   docker compose up                      core services + Juice Shop
+#   docker compose --profile llm up        + local Ollama (vulnerable chatbot model)
+#   docker compose --profile lab up        + Blue lab hosts (Samba AD, Linux, firewall emulator)   [WIP]
+name: triad
+
+x-svc: &svc
+  restart: unless-stopped
+  env_file: [.env]
+
+services:
+  grc-api:
+    <<: *svc
+    build: {context: ., dockerfile: grc/Dockerfile}
+    ports: ["127.0.0.1:8019:8000"]
+    networks: [mgmt]
+    healthcheck: {test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"], interval: 10s, retries: 5}
+
+  red-agent:
+    <<: *svc
+    build: {context: ., dockerfile: red/Dockerfile}
+    ports: ["127.0.0.1:8018:8000"]
+    environment:
+      GRC_URL: http://grc-api:8000
+      RED_TARGET_ALLOWLIST: juice-shop,nilecart-shop,nilecart-chatbot,crapi-web,127.0.0.1,localhost,10.50.0.0/16
+    networks: [mgmt, targets]
+    depends_on: {grc-api: {condition: service_healthy}}
+
+  blue-pipeline:
+    <<: *svc
+    build: {context: ., dockerfile: blue/Dockerfile}
+    ports: ["127.0.0.1:8011:8000"]
+    environment:
+      GRC_URL: http://grc-api:8000
+    networks: [mgmt, targets]
+    depends_on: {grc-api: {condition: service_healthy}}
+
+  # ---- Targets (CNC 418) ---------------------------------------------------
+  juice-shop:
+    image: bkimminich/juice-shop:v17.1.1
+    restart: unless-stopped
+    networks: [targets]
+
+  # ---- Local LLM (vulnerable NileCart chatbot backend; CPU-only) ----------
+  ollama:
+    image: ollama/ollama:0.5.4
+    profiles: [llm]
+    volumes: [ollama:/root/.ollama]
+    networks: [targets]
+
+networks:
+  mgmt: {}
+  targets:
+    internal: true   # no route to the Internet or university network (X-06, R-SAFE-01, B-SAFE-01)
+
+volumes:
+  ollama: {}

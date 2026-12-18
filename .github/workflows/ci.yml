@@ -1,0 +1,36 @@
+name: ci
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pytest jsonschema rfc3339-validator fastapi httpx uvicorn
+      - run: python -m pytest -q
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: gitleaks/gitleaks-action@v2
+        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose config -q
+      - run: docker compose build
+      - run: docker compose up -d grc-api red-agent blue-pipeline
+      - run: |
+          for p in 8019 8018 8011; do
+            for i in $(seq 1 30); do curl -fs http://127.0.0.1:$p/health && break; sleep 2; done
+          done
+      - if: always()
+        run: docker compose logs --no-color | tail -100

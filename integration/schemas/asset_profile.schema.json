@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://triad.local/schemas/v1/asset_profile.schema.json",
+  "title": "Asset criticality profile (GRC -> Red, Blue). GET /api/v1/assets/profile",
+  "type": "object",
+  "required": ["asset_id", "ip_or_url", "criticality_tier", "mtd_minutes", "rpo_minutes", "applicable_standards", "updated_at"],
+  "properties": {
+    "asset_id": {"$ref": "common.schema.json#/$defs/asset_id"},
+    "name": {"type": "string"},
+    "ip_or_url": {"type": "string", "minLength": 1},
+    "criticality_tier": {"$ref": "common.schema.json#/$defs/criticality_tier"},
+    "mtd_minutes": {"type": "integer", "minimum": 1},
+    "rto_minutes": {"type": "integer", "minimum": 0},
+    "wrt_minutes": {"type": "integer", "minimum": 0},
+    "rpo_minutes": {"type": "integer", "minimum": 0},
+    "applicable_standards": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "in_scope_for_testing": {"type": "boolean", "default": true, "description": "Red must skip assets with false."},
+    "protected_from_auto_containment": {"type": "boolean", "default": false, "description": "Blue must require human approval before containing."},
+    "depends_on": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/asset_id"}},
+    "updated_at": {"$ref": "common.schema.json#/$defs/timestamp"}
+  },
+  "additionalProperties": false
+}

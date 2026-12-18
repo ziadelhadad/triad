@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://triad.local/schemas/v1/finding.schema.json",
+  "title": "Verified Red Team finding (Red -> Blue, GRC). POST /api/v1/findings",
+  "type": "object",
+  "required": ["finding_id", "exercise_run_id", "target_asset", "cwe_id", "stride_category", "mitre_technique_id", "cvss_vector", "exploit_status", "verified_poc", "assurance", "observed_at"],
+  "properties": {
+    "finding_id": {"$ref": "common.schema.json#/$defs/finding_id"},
+    "exercise_run_id": {"$ref": "common.schema.json#/$defs/exercise_run_id"},
+    "target_asset": {"$ref": "common.schema.json#/$defs/asset_id"},
+    "title": {"type": "string"},
+    "domain": {"enum": ["web_session", "business_logic", "llm_ml", "mobile_api"]},
+    "cwe_id": {"type": "string", "pattern": "^CWE-[0-9]+$"},
+    "stride_category": {"enum": ["Spoofing", "Tampering", "Repudiation", "InformationDisclosure", "DenialOfService", "ElevationOfPrivilege"]},
+    "mitre_technique_id": {"$ref": "common.schema.json#/$defs/mitre_technique_id"},
+    "cvss_vector": {"type": "string", "pattern": "^CVSS:3\\.1/"},
+    "cvss_score": {"type": "number", "minimum": 0, "maximum": 10},
+    "exploit_status": {"enum": ["verified", "rejected_unverified", "partial"], "description": "Only 'verified' findings are exported to peers; rejected ones stay in the Red audit log."},
+    "assurance": {"$ref": "common.schema.json#/$defs/assurance"},
+    "verified_poc": {"$ref": "#/$defs/poc"},
+    "chain": {
+      "type": "array",
+      "description": "Present for multi-step findings. Ordered; each step must itself be verified before the chain is.",
+      "items": {
+        "type": "object",
+        "required": ["step", "action", "cwe_id", "verified", "poc"],
+        "properties": {
+          "step": {"type": "integer", "minimum": 1},
+          "action": {"type": "string"},
+          "cwe_id": {"type": "string", "pattern": "^CWE-[0-9]+$"},
+          "mitre_technique_id": {"$ref": "common.schema.json#/$defs/mitre_technique_id"},
+          "state_carried": {"type": "array", "items": {"type": "string"}, "description": "What this step hands to the next (e.g. session cookie, user id)."},
+          "verified": {"type": "boolean"},
+          "poc": {"$ref": "#/$defs/poc"}
+        }
+      }
+    },
+    "observed_at": {"$ref": "common.schema.json#/$defs/timestamp"}
+  },
+  "$defs": {
+    "poc": {
+      "type": "object",
+      "required": ["request", "oracle", "evidence"],
+      "properties": {
+        "request": {"type": "object", "required": ["method", "url"], "properties": {"method": {"type": "string"}, "url": {"type": "string"}, "headers": {"type": "object"}, "body": {"type": ["string", "null"]}}},
+        "oracle": {"enum": ["browser_callback", "boolean_inference", "time_inference", "oob_callback", "canary_leak", "state_diff", "response_match"]},
+        "evidence": {"type": "string", "description": "What the oracle observed (callback id, timing delta, leaked canary, ...)."},
+        "replay_command": {"type": "string"}
+      }
+    }
+  },
+  "additionalProperties": false
+}
