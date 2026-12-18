@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+# importlib mode lets the per-subsystem test folders coexist without clashing on a shared
+# "tests" package name. Each subsystem's package (triad_red/blue/grc/integration) is importable
+# as a top-level name via pythonpath.
+addopts = "--import-mode=importlib"
+pythonpath = [".", "red/app", "blue/app", "grc/app", "integration"]
+testpaths = ["red/tests", "blue/tests", "grc/tests", "integration/tests"]
