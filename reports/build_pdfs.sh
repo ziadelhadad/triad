@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Build the submission PDFs from Markdown. Requires: pandoc + weasyprint.
 #   pip install weasyprint && sudo apt-get install -y pandoc
-# Final submission names per Dr. Hataba: Team_<ID>_CNC<418|411|419>_Report.pdf — set TEAM_ID.
+# Submission names: the team has no numeric team ID, so files are named TRIAD_CNC###_Report.pdf.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TEAM_ID="${TEAM_ID:-TBD}"
 OUT="reports/pdf"; mkdir -p "$OUT"
 CSS="$OUT/style.css"
 cat > "$CSS" <<'CSSEOF'
@@ -21,12 +20,12 @@ pre { background:#f6f8fa; padding:8px; border-radius:5px; font-size:8.5pt; overf
 blockquote { border-left:3px solid #d29922; background:#fff8e6; padding:6px 10px; color:#5a4a1a; }
 CSSEOF
 declare -A MAP=(
-  [CNC418_RedTeam_Report.md]="Team_${TEAM_ID}_CNC418_Report.pdf"
-  [CNC411_BlueTeam_Report.md]="Team_${TEAM_ID}_CNC411_Report.pdf"
-  [CNC419_GRC_Report.md]="Team_${TEAM_ID}_CNC419_Report.pdf"
-  [../docs/submission/SRS.md]="Team_${TEAM_ID}_SRS.pdf"
-  [../docs/submission/Business_Model_Canvas.md]="Team_${TEAM_ID}_Business_Model_Canvas.pdf"
-  [Bonus_Integration_WriteUp.md]="Team_${TEAM_ID}_Bonus_Integration.pdf"
+  [CNC418_RedTeam_Report.md]="TRIAD_CNC418_Report.pdf"
+  [CNC411_BlueTeam_Report.md]="TRIAD_CNC411_Report.pdf"
+  [CNC419_GRC_Report.md]="TRIAD_CNC419_Report.pdf"
+  [../docs/submission/SRS.md]="TRIAD_SRS.pdf"
+  [../docs/submission/Business_Model_Canvas.md]="TRIAD_Business_Model_Canvas.pdf"
+  [Bonus_Integration_WriteUp.md]="TRIAD_Bonus_Integration.pdf"
 )
 for src in "${!MAP[@]}"; do
   out="$OUT/${MAP[$src]}"
