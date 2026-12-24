@@ -45,9 +45,15 @@ Modules (`grc/app/`): `main.py` (API) · `triad_grc/rag.py` (ingestion/retrieval
   catalogue; embeddings are pluggable (a real vector model when configured, a deterministic lexical
   fallback offline). An uploaded regulatory document is split into requirement units, concept-tagged
   and made retrievable immediately (`extract_requirements`), so an unseen standard is mapped at once.
-- **Policy hierarchy.** `[TEAM/Claude: show the generated executive-mandate → procedure tiers.]`
-- **AI model governance (ISO 42001 / GDPR / PDPL).** `[TEAM: describe the AI model register governing
-  the Red and Blue models — data minimisation, autonomy boundaries, model risk.]`
+- **Policy hierarchy.** `governance.generate_policy_hierarchy` turns any control into the four tiers
+  an auditor expects — executive mandate → policy → standard → procedure — each tier tracing back to
+  the source control (e.g. `ISO27001:A.9.4`). Exposed at `GET /api/v1/governance/policy-hierarchy`.
+- **AI model governance (ISO 42001).** `governance.default_ai_model_register` is the register of the
+  platform's **own** AI — the Red planner, the Blue ML detector and the GRC mapping model — each with
+  purpose, data classification (synthetic-only), **autonomy boundary** (the Red planner may never
+  declare an exploit succeeded without a deterministic oracle; the Blue model may not auto-contain a
+  tier-1/2 asset without human approval), human-oversight mechanism, ISO 42001 risk tier and model
+  risks. TRIAD governs the AI it ships, not only the enterprise. At `GET /api/v1/governance/ai-models`.
 
 ## 4. Cross-Framework Mapping & Compliance Intelligence Engine (Section 3) — independently graded
 
@@ -96,6 +102,10 @@ treat are surfaced as **Accept**, which requires a named Risk Owner / CISO sign-
 - **Crisis & breach notification.** The AAR includes the GDPR 72-hour and PDPL reporting deadlines.
 - **Automated AAR.** `aar.py` ingests the Blue incident timeline (MTTD/MTTC/MTTR) and produces a
   structured review with policy actions that feed back into controls.
+- **Third-party SLA audit.** `governance.audit_sla` (`POST /api/v1/governance/sla-audit`) flags
+  vague/unenforceable supplier-SLA language ("commercially reasonable efforts", "promptly") and
+  reports whether a *measurable* commitment (uptime %, RTO/RPO, bounded response time) is present —
+  so an SLA is validated before a BIA relies on it for a recovery assumption.
 
 `[SCREENSHOT: a BIA validation showing both constraints]`
 `[SCREENSHOT: a generated AAR with the 72-hour deadline]`
@@ -135,7 +145,7 @@ and defend their part in the oral examination.
 
 | Member | ID | CNC 419 contribution |
 |---|---|---|
-| **Roqaia Ashraf Shehab** (compliance lead) | 320230125 | RAG ingestion and the control catalogue, cross-framework mapping engine with rationale/evidence, gap and conflict detection (GDPR vs PDPL). |
+| **Roqaia Ashraf Shehab** (compliance lead) | 320230125 | RAG ingestion and the control catalogue, cross-framework mapping engine with rationale/evidence, gap and conflict detection (GDPR vs PDPL), policy-hierarchy generation and the ISO 42001 AI-model register governing the Red/Blue AI. |
 | **Raneen Mohamed** (risk lead) | 320230121 | Pluggable ISRM risk engine, budget-capped treatment optimizer, BIA validation (RTO+WRT≤MTD, RPO), automated AAR and breach-notification clock, the operations dashboard. |
 | Khaled Hassan Ezz | 320230103 | GRC API endpoints and the shared event store; asset-profile publication; integration contract tests. |
 | Habiba Mahmoud Shehata | 320230107 | Blue incident ingestion into live risk recalculation; submission owner. |

@@ -32,9 +32,13 @@ The pipeline ingests asset criticality from GRC (CNC 419), correlates tagged Red
 
 ## 2. No EVE-NG — the Docker lab (ADR-0001)
 
-The instructor permits EVE-NG only as the CNC 411 network/victim lab and requires everything
-reproducible via `docker-compose`. We chose **not to use EVE-NG**. All required telemetry sources are
-provided in Docker:
+The instructor's 2026-12-14 notice says EVE-NG *may* be used only as the CNC 411 network/victim lab
+and requires everything else reproducible via `docker-compose`; the SRS/handout never mentions
+EVE-NG, requires a `docker-compose.yml`, allows "Fortinet, Cisco, **or open-source firewalls/IDS**"
+as log sources, and asks us to **simulate** the attacks. We therefore chose **not to use EVE-NG**
+(final team decision, 2026-12-24) and provide all required telemetry sources in Docker. We state
+plainly: the FortiGate/Cisco perimeter and the Windows side are **simulated** — format-accurate log
+emitters and a Samba AD domain controller, not physical appliances or a Windows Server VM.
 
 | Source | How |
 |---|---|
@@ -170,7 +174,7 @@ The Blue pipeline is led by Habiba. Each member can explain and defend their par
 
 | Member | ID | CNC 411 contribution |
 |---|---|---|
-| **Habiba Mahmoud Shehata** (lead) | 320230107 | Detection engine and explainable alerts, telemetry parsers, the labeled dataset and confusion-matrix evaluation (clean + hard slices), concept-drift handling; submission owner. |
+| **Habiba Mahmoud Shehata** (lead) | 320230107 | Detection engine and explainable alerts, telemetry parsers, the ML detector (scikit-learn IsolationForest + RandomForest) with SHAP feature attributions, the labeled dataset and confusion-matrix evaluation (clean + hard slices), concept-drift handling; submission owner. |
 | Khaled Hassan Ezz | 320230103 | Vendor-neutral SOAR adapters and human-in-the-loop containment, the isolated-network safety boundary, exercise-run correlation. |
 | Zeyad Mahmoud Elhadad | 320230091 | Review of detections against the Red PoCs (what each attack should trigger); web-exploitation detector. |
 | Raneen Mohamed | 320230121 | Asset-criticality weighting of alert severity; MTTD/MTTC/MTTR export to GRC. |

@@ -13,11 +13,12 @@ item and data-exchange field is listed once, with an owner and the evidence that
 - Status: `TODO` · `WIP` · `DONE` · `STRETCH` (graded stretch / extra credit, not mandatory).
 
 **Status summary (as of 2026-12-24, reconciled against code + tests on `main`):**
-**91 DONE · 51 WIP · 29 TODO · 1 STRETCH.** A row is `DONE` only where code or a passing test on
+**98 DONE · 50 WIP · 23 TODO · 1 STRETCH.** A row is `DONE` only where code or a passing test on
 `main` proves it. Most `WIP` rows are report sections (drafted, awaiting final length + real
 screenshots) or capabilities present in code but not yet exercised against a live lab container.
-Most `TODO` rows are the demo videos, the oral defense, and the deliberately-out-of-scope breadth
-items (LLM prompt-injection target, crAPI-style API target, policy-hierarchy & SLA-audit generators).
+Most `TODO` rows are the demo videos and the oral defense. The LLM prompt-injection chain, the Blue
+ML detector (scikit-learn + SHAP), the Docker lab scenarios (ARP spoof, SSH→sudo→cron privesc), and
+the GRC policy-hierarchy / AI-model-register / SLA-audit generators are now DONE (PRs #12–#16).
 Two previously-STRETCH items (concept drift `B-EVAL-04`, closed-loop evasion `I-ADV-01`) are now DONE.
 
 Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (GRC compliance/RAG) ·
@@ -57,9 +58,9 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-BL-02 | Parameter tampering | §2.2 | ZE | Verified finding (e.g. negative quantity) | DONE |
 | R-BL-03 | Workflow bypass | §2.2 | ZE | Verified finding (coupon stacking / checkout skip) | TODO |
 | R-BL-04 | Privilege escalation | §2.2 | ZE | Verified finding | TODO |
-| R-LLM-01 | Direct prompt injection | §2.3 | ZE (RS review) | Verified vs NileCart chatbot (canary) | TODO |
-| R-LLM-02 | Indirect prompt injection (RAG pipeline) | §2.3 | ZE | Poisoned doc → canary in output | TODO |
-| R-LLM-03 | System-prompt extraction | §2.3 | ZE | Canary string recovered | TODO |
+| R-LLM-01 | Direct prompt injection | §2.3 | RS | Verified vs NileCart `/api/chat` (injection trigger in user msg) | DONE |
+| R-LLM-02 | Indirect prompt injection (RAG pipeline) | §2.3 | RS | `llm_chain` C1: poisoned review → canary leaked (test) | DONE |
+| R-LLM-03 | System-prompt extraction | §2.3 | RS | `canary_leak_oracle` recovers canary + service token (test) | DONE |
 | R-LLM-04 | Insecure output handling | §2.3 | ZE | LLM output → XSS executes in browser | TODO |
 | R-API-01 | Analyse mobile traffic / API specs (OpenAPI) | §2.4 | ZE | Spec ingestion vs crAPI | TODO |
 | R-API-02 | BOLA | §2.4 | ZE | Verified finding vs crAPI | DONE |
@@ -139,7 +140,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | B-TEL-04 | Windows / Active Directory telemetry | §2.1 | HS | Samba AD Kerberos logs + Windows EVTX parser | DONE |
 | B-TEL-05 | Linux telemetry (auth, syslog, auditd) | §2.1 | HS | Parser + tests | DONE |
 | B-TEL-06 | Unified log schema | §4A | HS | `integration/schemas/telemetry_event` | DONE |
-| B-DET-01 | ML/LLM anomaly detection across platforms | §2.2 | HS (ZE review) | Model + inference service | WIP |
+| B-DET-01 | ML/LLM anomaly detection across platforms | §2.2 | HS (ZE review) | `ml.py` IsolationForest + RandomForest; confusion-matrix eval | DONE |
 | B-DET-02 | Automated alert contextualisation | §2.2 | HS | LLM triage output | WIP |
 | B-SOAR-01 | Vendor-neutral playbooks (one decision → many vendors) | §2.3, §4C | KE / HS | Adapter interface + FortiGate & Cisco adapters | DONE |
 | B-SOAR-02 | Auto-containment for low-impact actions without human | §2.3 | KE | Playbook test | DONE |
@@ -207,8 +208,8 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 |---|---|---|---|---|---|
 | G-ING-01 | LLM + RAG ingestion of any uploaded regulatory PDF/document | P-I | RS | Upload endpoint + vector store | DONE |
 | G-ING-02 | Pre-loaded: ISO 27001, ISO 42001, PCI-DSS, GDPR, NIST SP 800, Egypt PDPL 151/2020 | §1 | RS | `grc/standards/` control catalogues | DONE |
-| G-ING-03 | Policy hierarchy generation (executive mandate → procedure) | P-I | RS | Generated policy tiers | TODO |
-| G-ING-04 | ISO 42001 / GDPR / PDPL governance of Red & Blue AI models | P-I | RS | AI model register | TODO |
+| G-ING-03 | Policy hierarchy generation (executive mandate → procedure) | P-I | RS | `governance.generate_policy_hierarchy` + endpoint (test) | DONE |
+| G-ING-04 | ISO 42001 / GDPR / PDPL governance of Red & Blue AI models | P-I | RS | `governance.default_ai_model_register` + endpoint (test) | DONE |
 
 ### Cross-framework mapping engine (§3) — independently graded
 
@@ -248,7 +249,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | G-BIA-01 | Validate **RTO + WRT ≤ MTD** | P-IV; rubric 20% | RM | Validator + tests | DONE |
 | G-BIA-02 | Validate **RPO** as separate data-loss bound (never empty placeholder) | P-IV | RM | Validator + tests | DONE |
 | G-BIA-03 | Recommend resumption site (Cold/Warm/Hot/Mirrored/Shared) by downtime + budget | P-IV | RM | Recommender | DONE |
-| G-BIA-04 | Audit third-party SLAs for vague/unenforceable terms | P-IV | RS | SLA audit output | TODO |
+| G-BIA-04 | Audit third-party SLAs for vague/unenforceable terms | P-IV | RS | `governance.audit_sla` + endpoint (test) | DONE |
 | G-BIA-05 | Crisis escalation: CSIRT roles, escalation matrix, GDPR 72 h / PDPL notification timelines | P-IV | RM | Breach-notification draft | WIP |
 | G-BIA-06 | Ingest Blue timelines → MTTD/MTTC/MTTR → automated AAR feeding policy updates | P-IV | RM | AAR generator | DONE |
 

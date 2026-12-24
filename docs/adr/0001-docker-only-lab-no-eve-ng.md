@@ -4,10 +4,25 @@
 - Requirements: X-07, X-08, B-TEL-01..05, B-SIM-01, B-SAFE-01
 
 ## Context
-Dr. Hataba's notice allows EVE-NG *only* as the CNC 411 network/victim-endpoint lab, and requires
-every Red, Blue AI/SOAR, GRC service and application/LLM target to run reproducibly from
-`docker-compose.yml`. The team works on personal laptops with no hosted workstation and has
-roughly one week. We decided not to use EVE-NG at all.
+Dr. Hataba's notice (posted 2026-12-14) states, verbatim:
+
+> EVE-NG may be used only as the underlying network and victim-endpoint lab for CNC 411
+> (FortiGate/Cisco appliances and Windows AD/Linux VMs) — all Red Team, Blue Team AI/SOAR, GRC
+> services, and application/LLM targets must run reproducibly via docker-compose.yml. Attempting to
+> cut corners by stuffing the entire capstone into EVE-NG or skipping required microservices will
+> result in severe grade penalties. You are strictly required to implement every specification in
+> the SRS and submit all deliverables exactly as defined in the rubric.
+
+We read this as: EVE-NG *may* be used for the CNC 411 lab but is **not required**, while everything
+else **must** run from `docker-compose.yml`. The SRS/handout itself never mentions EVE-NG; it
+requires each project to ship `Dockerfile/docker-compose.yml`, says all attack simulations "must run
+strictly within isolated virtual networks or Dockerized lab environments," names log sources as
+"Fortinet, Cisco, **or open-source firewalls/IDS**," and uses the words "**simulate** realistic
+attacks" and "Multi-Platform Attack **Simulation**." So a fully Dockerized, simulated lab is
+explicitly within scope — provided we still implement every SRS spec and skip no microservice.
+
+The team works on personal laptops with no hosted workstation and has roughly one week. We decided
+not to use EVE-NG at all and to meet every CNC 411 need in Docker (final team decision, 2026-12-24).
 
 CNC 411 still requires telemetry from Fortinet/Cisco perimeter devices and Windows/AD and Linux
 endpoints, and SOAR containment across vendors (30% of its rubric).

@@ -59,8 +59,10 @@ traffic with the exercise run id, and `POST`s verified findings to the Blue and 
 ## 3. Tools, Models & Frameworks
 
 - **Language/runtime:** Python 3.12.
-- **LLM:** provider-agnostic interface. Default a small cloud model for planning; the vulnerable
-  NileCart chatbot target runs locally on Ollama. `[TEAM: name the exact model + API you used.]`
+- **LLM:** provider-agnostic interface (`llm.get_llm()`). Default is **Groq** (`openai/gpt-oss-120b`,
+  OpenAI-compatible, free tier) for planning, with a client-side rate-limit throttle; an offline
+  `EchoLLM` fallback runs with no key so the agent and CI never block. Ollama is a drop-in local
+  alternative. The vulnerable NileCart AI chatbot is a *target*, not part of our agent.
 - **HTTP / browser:** `httpx` for raw requests; headless-browser callback for DOM-based XSS
   verification. `[TEAM: name the headless browser — e.g. Playwright — once wired to the live target.]`
 - **Targets:** OWASP Juice Shop and crAPI (Docker), plus the custom NileCart microservice.
@@ -172,7 +174,7 @@ the responsibilities below. Each member can explain and defend their part in the
 | Khaled Hassan Ezz | 320230103 | Integration layer and exercise-run correlation; Docker targets and compose; second approver on the allowlist safety boundary. |
 | Habiba Mahmoud Shehata | 320230107 | Review of the XSS/SQLi verification oracles from the Blue perspective (what telemetry each attack leaves); submission owner. |
 | Raneen Mohamed | 320230121 | GRC asset-criticality feed consumed by the planner; mapping of findings to risk. |
-| Roqaia Ashraf Shehab | 320230125 | Payload/context dictionaries and the reflection-context classifier review; LLM-domain threat notes. |
+| Roqaia Ashraf Shehab | 320230125 | LLM/prompt-injection attack chain (indirect injection → system-prompt/secret extraction via canary → authenticated internal access → BOLA) and the vulnerable NileCart AI-chatbot target; payload/context dictionaries. |
 
 `[TEAM: adjust the per-member wording to match your actual task-board split before submitting.]`
 
