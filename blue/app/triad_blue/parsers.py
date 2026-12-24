@@ -108,6 +108,8 @@ def parse_web_access(rec: dict) -> Event:
         action = "bola_attempt"
     elif "neg_qty" in note or "qty=-" in blob:
         action = "logic_abuse"
+    elif "promptinject" in note or "internal_token_accepted" in note:
+        action = "llm_injection"
     return Event(
         ts=_now_from(str(rec["ts"]) if "ts" in rec else None),
         source_type="web", category="web", action=action,
