@@ -1,142 +1,223 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TRIAD — GRC Operations Dashboard</title>
-<style>
-  :root{--bg:#0e1116;--card:#171c24;--line:#283040;--txt:#e6edf3;--mut:#8b98a9;
-        --low:#2ea043;--med:#d29922;--high:#db6d28;--crit:#f85149;--acc:#58a6ff}
-  *{box-sizing:border-box}
-  body{margin:0;font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
-  header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px}
-  header h1{font-size:18px;margin:0}
-  header .sub{color:var(--mut);font-size:13px}
-  .wrap{padding:20px 24px;display:grid;gap:20px;grid-template-columns:1fr 1fr}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
-  .card.full{grid-column:1/-1}
-  h2{font-size:14px;margin:0 0 12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
-  table{width:100%;border-collapse:collapse}
-  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--mut);font-weight:600;font-size:12px}
-  .pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600}
-  .Low{background:rgba(46,160,67,.15);color:var(--low)}
-  .Medium{background:rgba(210,153,34,.15);color:var(--med)}
-  .High{background:rgba(219,109,40,.15);color:var(--high)}
-  .Critical{background:rgba(248,81,73,.15);color:var(--crit)}
-  .bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden;min-width:70px}
-  .bar>span{display:block;height:100%}
-  .mut{color:var(--mut)}
-  code{background:#0b0e13;padding:1px 5px;border-radius:4px;font-size:12px}
-  .rel{font-size:11px;padding:1px 7px;border-radius:999px;background:#1f2733;color:var(--acc)}
-  button{background:var(--acc);border:0;color:#04101f;font-weight:600;padding:7px 14px;border-radius:7px;cursor:pointer}
-  .warn{border-left:3px solid var(--crit);padding-left:12px;margin:10px 0}
-  .err{color:var(--crit)}
-  .loop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .step{background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}
-  .arrow{color:var(--mut)}
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TRIAD — Security Operations Console</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236d5efc'/%3E%3Cpath d='M9 22V10l14 12V10' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+  :root{
+    --accent:#6d5efc;--accent-ink:#4b3fd6;--accent-soft:#efecff;--accent-2:#a99dff;
+    --low:#18a558;--medium:#e0a106;--high:#ef7a18;--critical:#e5484d;
+    --bg:#f6f7fb;--surface:#fff;--surface-2:#f1f2f8;--ink:#1a1b25;--muted:#6b6f80;--line:#e4e6ef;
+    --shadow:0 1px 2px rgba(20,22,40,.06),0 8px 24px rgba(20,22,40,.08);
+    --shadow-lg:0 12px 40px rgba(20,22,40,.16);--radius:16px;--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  [data-theme="dark"]{--accent:#8b7dff;--accent-ink:#a99dff;--accent-soft:#231f45;--accent-2:#4b3fd6;
+    --bg:#0f1018;--surface:#181a26;--surface-2:#20222f;--ink:#eceef6;--muted:#9aa0b4;--line:#2a2d3d;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.4);--shadow-lg:0 12px 40px rgba(0,0,0,.5);}
+  *{box-sizing:border-box}[hidden]{display:none !important}
+  body{margin:0;font-family:var(--font);background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  h1,h2,h3{letter-spacing:-.02em;margin:0 0 .3em}
+  .muted{color:var(--muted)}.tiny{font-size:.8rem}
+  header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--surface) 90%,transparent);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .top-inner{display:flex;align-items:center;gap:14px;height:64px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem}
+  .brand small{display:block;font-weight:600;font-size:.72rem;color:var(--muted);letter-spacing:.04em}
+  .tabs{margin-left:24px;display:flex;gap:4px}
+  .tab{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:650;padding:8px 14px;border-radius:10px;cursor:pointer}
+  .tab:hover{background:var(--surface-2);color:var(--ink)}
+  .tab.active{background:var(--accent-soft);color:var(--accent-ink)}
+  .icon-btn{margin-left:auto;width:40px;height:40px;border-radius:12px;border:0;background:transparent;cursor:pointer;font-size:1.1rem;color:var(--ink)}
+  .icon-btn:hover{background:var(--surface-2)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin:24px 0}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+  .kpi .v{font-size:2rem;font-weight:800;line-height:1}
+  .kpi .l{color:var(--muted);font-size:.85rem;margin-top:6px;font-weight:600}
+  .kpi .spark{margin-top:6px;font-size:.78rem;font-weight:700}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);margin-bottom:20px}
+  .panel h2{font-size:1.15rem}
+  .cols{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start}
+  @media(max-width:860px){.cols{grid-template-columns:1fr}.tabs{display:none}}
+  .legend{display:flex;gap:16px;font-size:.82rem;color:var(--muted);margin:2px 0 14px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .swatch{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .bar-row{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;margin:11px 0}
+  .bar-label{font-size:.85rem;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar-track{position:relative;height:30px}
+  .bar{position:absolute;top:0;height:13px;border-radius:0 4px 4px 0;display:flex;align-items:center}
+  .bar.inherent{top:0;background:var(--accent-2)}
+  .bar.residual{top:16px;background:var(--accent)}
+  .bar .val{position:absolute;right:-30px;font-size:.72rem;font-weight:700;color:var(--muted)}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--line);
+    border-radius:999px;padding:4px 11px;font-size:.8rem;font-weight:650}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .bands{display:flex;gap:10px;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.05em}
+  .list-item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+  .list-item:last-child{border-bottom:0}
+  .badge{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:6px;white-space:nowrap}
+  .sev-low{background:color-mix(in srgb,var(--low) 16%,transparent);color:var(--low)}
+  .sev-medium{background:color-mix(in srgb,var(--medium) 20%,transparent);color:#8a6d00}
+  .sev-high{background:color-mix(in srgb,var(--high) 18%,transparent);color:#aa4e00}
+  .sev-critical{background:color-mix(in srgb,var(--critical) 16%,transparent);color:var(--critical)}
+  .finding{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--surface)}
+  .finding .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .tag{font-size:.74rem;font-weight:650;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+  .verified{color:var(--low);font-weight:700}
+  .section-sub{font-size:.8rem;color:var(--muted);margin:-4px 0 16px}
+  .empty{color:var(--muted);text-align:center;padding:26px 0}
+  footer{color:var(--muted);font-size:.85rem;padding:24px 0;border-top:1px solid var(--line);margin-top:30px}
+  </style>
 </head>
 <body>
-<header>
-  <h1>TRIAD</h1>
-  <span class="sub">GRC Operations Dashboard · Red–Blue–GRC enterprise view · synthetic enterprise "NileCart"</span>
-</header>
-<div class="wrap">
-  <div class="card full">
-    <h2>Purple exercise — risk lifecycle</h2>
-    <div class="loop" id="loop">
-      <span class="step">GRC publishes asset criticality</span><span class="arrow">→</span>
-      <span class="step">Red runs verified chain</span><span class="arrow">→</span>
-      <span class="step">GRC risk ↑</span><span class="arrow">→</span>
-      <span class="step">Blue contains (human sign-off)</span><span class="arrow">→</span>
-      <span class="step">GRC residual ↓ + AAR</span>
-    </div>
-    <p class="mut" id="loopnote">Every record is traceable: asset → finding → incident → risk → review. AI-generated, verified and human-approved outputs are labelled distinctly.</p>
-  </div>
+  <header class="top"><div class="wrap top-inner">
+    <span class="brand">
+      <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M9 22V10l14 12V10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>TRIAD<small>NileCart Security Operations</small></span>
+    </span>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="overview">Overview</button>
+      <button class="tab" data-tab="risk">Risk &amp; Compliance</button>
+      <button class="tab" data-tab="blue">Blue · Detections</button>
+      <button class="tab" data-tab="red">Red · Findings</button>
+    </nav>
+    <button class="icon-btn" id="themeToggle" title="Toggle theme">🌗</button>
+  </div></header>
 
-  <div class="card full">
-    <h2>Risk register (live — raised by verified findings, lowered by containment)</h2>
-    <table><thead><tr><th>Asset</th><th>Tier</th><th>Inherent</th><th>Residual</th><th>Band</th><th>Why (latest driver)</th></tr></thead>
-      <tbody id="risk"><tr><td class="mut" colspan="6">loading…</td></tr></tbody></table>
-  </div>
+  <main class="wrap" id="main"><p class="muted" style="padding:40px 0">Loading operations data…</p></main>
+  <footer class="wrap">TRIAD unified console · GRC → Red → Blue → GRC · synthetic data, isolated lab · live from the GRC API.</footer>
 
-  <div class="card">
-    <h2>Cross-framework mapping (GDPR → ISO 27001)</h2>
-    <table><thead><tr><th>Source</th><th>Target</th><th>Relationship</th><th>Shared concepts</th></tr></thead>
-      <tbody id="map"><tr><td class="mut" colspan="4">loading…</td></tr></tbody></table>
-  </div>
+  <script>
+  const $=(s,r=document)=>r.querySelector(s);
+  const jget=p=>fetch(p).then(r=>r.ok?r.json():[]).catch(()=>[]);
+  const BAND={Low:"var(--low)",Medium:"var(--medium)",High:"var(--high)",Critical:"var(--critical)"};
+  const sevClass=b=>"sev-"+String(b||"low").toLowerCase();
+  const esc=s=>{const d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML;};
+  const state={risk:[],incidents:[],findings:[],conflicts:[],spofs:[],mappings:[]};
 
-  <div class="card">
-    <h2>Flagged compliance conflicts</h2>
-    <div id="conflicts"><span class="mut">loading…</span></div>
-    <h2 style="margin-top:18px">Single points of failure</h2>
-    <div id="spofs"><span class="mut">loading…</span></div>
-  </div>
+  async function load(){
+    const [risk,incidents,findings,conflicts,spofs,mappings]=await Promise.all([
+      jget("/api/v1/risk/register"),jget("/api/v1/incidents"),jget("/api/v1/findings"),
+      jget("/api/v1/conflicts"),jget("/api/v1/spofs"),jget("/api/v1/mappings?source=GDPR&target=ISO27001")]);
+    Object.assign(state,{risk,incidents,findings,conflicts,spofs,mappings});
+    renderTab("overview");
+  }
 
-  <div class="card full">
-    <h2>Incidents received from Blue</h2>
-    <table><thead><tr><th>Incident</th><th>Asset</th><th>Technique</th><th>MTTD</th><th>MTTC</th><th>Containment</th><th>Status</th><th>Assurance</th></tr></thead>
-      <tbody id="inc"><tr><td class="mut" colspan="8">no incidents yet — run the Purple loop or POST one to /api/v1/incidents</td></tr></tbody></table>
-  </div>
-</div>
-<script>
-const api = (p) => fetch(p).then(r => r.ok ? r.json() : Promise.reject(r.status));
-const esc = (s) => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const barColor = (b) => ({Low:'var(--low)',Medium:'var(--med)',High:'var(--high)',Critical:'var(--crit)'}[b]||'var(--mut)');
+  function kpis(){
+    const crit=state.risk.filter(r=>r.band==="Critical"||r.band==="High").length;
+    const verified=state.findings.filter(f=>f.exploit_status==="verified").length;
+    const mttr=avg(state.incidents.map(i=>i.mttr_sec));
+    return `<div class="kpis">
+      ${kpi(state.risk.length,"Assets in scope","")}
+      ${kpi(crit,"High / Critical risks", crit?"needs attention":"", crit?"var(--critical)":"var(--low)")}
+      ${kpi(verified,"Verified Red findings","oracle-proven","var(--accent-ink)")}
+      ${kpi(state.incidents.length,"Blue incidents","detected + handled","var(--accent-ink)")}
+      ${kpi(state.conflicts.length,"Framework conflicts", state.conflicts.length?"open":"", state.conflicts.length?"var(--medium)":"var(--low)")}
+      ${kpi(mttr?fmtDur(mttr):"—","Mean MTTR","detect → contain")}
+    </div>`;
+  }
+  const kpi=(v,l,spark="",col="var(--muted)")=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div>${spark?`<div class="spark" style="color:${col}">${spark}</div>`:""}</div>`;
+  const avg=a=>a.length?a.reduce((s,x)=>s+(+x||0),0)/a.length:0;
+  const fmtDur=s=>s>=3600?(s/3600).toFixed(1)+"h":s>=60?(s/60).toFixed(0)+"m":Math.round(s)+"s";
 
-async function loadRisk(){
-  try{
-    const rows = await api('/api/v1/risk/register');
-    document.getElementById('risk').innerHTML = rows.map(r => `
-      <tr><td>${esc(r.title)}<div class="mut"><code>${esc(r.asset_id)}</code></div></td>
-      <td>${r.tier}</td><td>${r.inherent}</td>
-      <td><div class="bar"><span style="width:${Math.min(100,r.residual/25*100)}%;background:${barColor(r.band)}"></span></div>${r.residual}</td>
-      <td><span class="pill ${r.band}">${r.band}</span></td>
-      <td class="mut">${esc((r.drivers||[]).slice(-1)[0]||'—')}</td></tr>`).join('') ||
-      '<tr><td class="mut" colspan="6">no in-scope assets</td></tr>';
-  }catch(e){document.getElementById('risk').innerHTML=`<tr><td class="err" colspan="6">error ${e}</td></tr>`}
-}
-async function loadMap(){
-  try{
-    const m = await api('/api/v1/mappings?source=GDPR&target=ISO27001');
-    document.getElementById('map').innerHTML = m.map(x => `
-      <tr><td><code>${esc(x.source)}</code></td><td><code>${esc(x.target)}</code></td>
-      <td><span class="rel">${esc(x.relationship)}</span></td>
-      <td class="mut">${esc((x.shared_concepts||[]).join(', '))}</td></tr>`).join('') ||
-      '<tr><td class="mut" colspan="4">none</td></tr>';
-  }catch(e){document.getElementById('map').innerHTML=`<tr><td class="err" colspan="4">error ${e}</td></tr>`}
-}
-async function loadConflicts(){
-  try{
-    const c = await api('/api/v1/conflicts');
-    document.getElementById('conflicts').innerHTML = c.map(x => `
-      <div class="warn"><b>${esc(x.source)}</b> ⟷ <b>${esc(x.target)}</b><br>
-      <span class="mut">${esc(x.reason)}</span></div>`).join('') ||
-      '<span class="mut">none</span>';
-  }catch(e){document.getElementById('conflicts').innerHTML=`<span class="err">error ${e}</span>`}
-}
-async function loadSpofs(){
-  try{
-    const s = (await api('/api/v1/spofs')).filter(x=>x.is_spof);
-    document.getElementById('spofs').innerHTML = s.map(x =>
-      `<div><code>${esc(x.asset_id)}</code> — ${x.dependent_count} dependents</div>`).join('') ||
-      '<span class="mut">none flagged</span>';
-  }catch(e){document.getElementById('spofs').innerHTML=`<span class="err">error ${e}</span>`}
-}
-async function loadInc(){
-  try{
-    const i = await api('/api/v1/incidents');
-    if(i.length) document.getElementById('inc').innerHTML = i.map(p => `
-      <tr><td><code>${esc(p.incident_id)}</code></td><td><code>${esc(p.target_asset)}</code></td>
-      <td>${esc(p.mitre_technique_id)}</td><td>${p.mttd_sec}s</td><td>${p.mttc_sec==null?'—':p.mttc_sec+'s'}</td>
-      <td>${esc(p.containment_action)} <span class="mut">${esc(p.containment_vendor||'')}</span></td>
-      <td><span class="pill ${p.residual_status==='contained'?'Low':'Medium'}">${esc(p.residual_status)}</span></td>
-      <td class="mut">${esc(p.assurance)}</td></tr>`).join('');
-  }catch(e){document.getElementById('inc').innerHTML=`<tr><td class="err" colspan="8">error ${e}</td></tr>`}
-}
-loadRisk();loadMap();loadConflicts();loadSpofs();loadInc();
-setInterval(()=>{loadRisk();loadInc();},5000);
-</script>
+  function riskChart(){
+    if(!state.risk.length) return `<div class="empty">No risks scored yet. Send a finding to the GRC API.</div>`;
+    const max=25;
+    const rows=state.risk.map(r=>`<div class="bar-row" title="${esc(r.title)} — inherent ${r.inherent}, residual ${r.residual} (${r.band})">
+      <div class="bar-label">${esc(r.asset_id)}</div>
+      <div class="bar-track">
+        <div class="bar inherent" style="width:${Math.max(2,r.inherent/max*100)}%"><span class="val">${r.inherent}</span></div>
+        <div class="bar residual" style="width:${Math.max(2,r.residual/max*100)}%"><span class="val">${r.residual}</span></div>
+      </div></div>`).join("");
+    return `<div class="legend">
+      <span><span class="swatch" style="background:var(--accent-2)"></span>Inherent risk</span>
+      <span><span class="swatch" style="background:var(--accent)"></span>Residual (after controls)</span>
+      <span class="muted">scale 0–25</span></div>${rows}`;
+  }
+  function bandChips(){
+    const counts={};state.risk.forEach(r=>counts[r.band]=(counts[r.band]||0)+1);
+    const order=["Critical","High","Medium","Low"];
+    const chips=order.filter(b=>counts[b]).map(b=>`<span class="chip"><span class="dot" style="background:${BAND[b]}"></span>${b} · <strong>${counts[b]}</strong></span>`).join("");
+    return chips||`<span class="muted">No risk bands yet.</span>`;
+  }
+  function incidentList(){
+    if(!state.incidents.length) return `<div class="empty">No incidents yet.</div>`;
+    return state.incidents.map(i=>`<div class="list-item">
+      <span class="badge ${sevClass(i.residual_status==='contained'||i.residual_status==='remediated'?'low':'high')}">${esc(i.residual_status||"open")}</span>
+      <div style="flex:1">
+        <strong>${esc(i.incident_id||"incident")}</strong> · ${esc(i.mitre_technique_id||"")}
+        <div class="tiny muted">asset ${esc(i.target_asset||"?")} · run ${esc(i.exercise_run_id||"?")} · ${esc(i.containment_action||"")}</div>
+      </div>
+      <div class="tiny" style="text-align:right">MTTD ${fmtDur(i.mttd_sec||0)}<br>MTTR ${fmtDur(i.mttr_sec||0)}</div>
+    </div>`).join("");
+  }
+  function conflictList(){
+    if(!state.conflicts.length) return `<div class="empty">No open framework conflicts.</div>`;
+    return state.conflicts.map(c=>`<div class="list-item">
+      <span class="badge sev-medium">conflict</span>
+      <div style="flex:1"><strong>${esc(c.source)}</strong> ↔ <strong>${esc(c.target)}</strong>
+        <div class="tiny muted">${esc(c.reason)}</div></div></div>`).join("");
+  }
+  function findingCards(){
+    if(!state.findings.length) return `<div class="empty">No Red findings received yet. Run the live chain or POST to /api/v1/findings.</div>`;
+    return state.findings.map(f=>`<div class="finding">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:start">
+        <strong>${esc(f.title)}</strong>
+        <span class="badge ${f.cvss_score>=7?'sev-critical':f.cvss_score>=4?'sev-high':'sev-medium'}">CVSS ${esc(f.cvss_score)}</span>
+      </div>
+      <div class="row">
+        <span class="tag">${esc(f.cwe_id)}</span><span class="tag">${esc(f.mitre_technique_id)}</span>
+        <span class="tag">${esc(f.domain)}</span><span class="tag">${esc(f.stride_category)}</span>
+        <span class="tag">asset ${esc(f.target_asset)}</span>
+        ${f.exploit_status==="verified"?'<span class="tag verified">✓ oracle-verified</span>':`<span class="tag">${esc(f.exploit_status)}</span>`}
+      </div></div>`).join("");
+  }
+
+  function renderTab(tab){
+    $("#tabs").querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===tab));
+    const m=$("#main");
+    if(tab==="overview") m.innerHTML=kpis()+`
+      <div class="cols">
+        <div class="panel"><h2>Live risk register</h2><p class="section-sub">Inherent vs residual risk per in-scope asset — recomputed from verified findings and recorded containments.</p>${riskChart()}</div>
+        <div>
+          <div class="panel"><h2>Risk posture</h2><div class="bands">${bandChips()}</div></div>
+          <div class="panel"><h2>Framework conflicts</h2>${conflictList()}</div>
+        </div>
+      </div>
+      <div class="panel"><h2>Recent detections (Blue)</h2>${incidentList()}</div>`;
+    else if(tab==="risk") m.innerHTML=`
+      <div class="panel"><h2>Live risk register</h2><p class="section-sub">ISO 27005 / NIST 800-30, 0–25 scale. Residual = inherent minus the effect of recorded containments.</p>${riskChart()}</div>
+      <div class="panel"><h2>By band</h2><div class="bands" style="margin-bottom:16px">${bandChips()}</div>
+        <table><thead><tr><th>Asset</th><th>Tier</th><th>Inherent</th><th>Residual</th><th>Band</th><th>Findings</th></tr></thead>
+        <tbody>${state.risk.map(r=>`<tr><td>${esc(r.asset_id)}</td><td>${esc(r.tier)}</td><td>${r.inherent}</td><td>${r.residual}</td><td><span class="badge ${sevClass(r.band)}">${esc(r.band)}</span></td><td>${r.findings}</td></tr>`).join("")}</tbody></table></div>
+      <div class="panel"><h2>Single points of failure</h2>${state.spofs.length?state.spofs.map(s=>`<div class="list-item"><span class="badge sev-high">SPOF</span><div>${esc(JSON.stringify(s).slice(0,160))}</div></div>`).join(""):'<div class="empty">None detected.</div>'}</div>
+      <div class="panel"><h2>Framework conflicts</h2>${conflictList()}</div>`;
+    else if(tab==="blue"){
+      const d=avg(state.incidents.map(i=>i.mttd_sec)),c=avg(state.incidents.map(i=>i.mttc_sec)),r=avg(state.incidents.map(i=>i.mttr_sec));
+      m.innerHTML=`<div class="kpis">
+        ${kpi(state.incidents.length,"Incidents handled","")}
+        ${kpi(d?fmtDur(d):"—","Mean MTTD","time to detect","var(--accent-ink)")}
+        ${kpi(c?fmtDur(c):"—","Mean MTTC","time to contain","var(--accent-ink)")}
+        ${kpi(r?fmtDur(r):"—","Mean MTTR","time to resolve","var(--accent-ink)")}</div>
+        <div class="panel"><h2>Detections &amp; response</h2><p class="section-sub">Blue incidents exported to GRC on the frozen schema, correlated by exercise_run_id.</p>${incidentList()}</div>`;
+    }
+    else if(tab==="red") m.innerHTML=`
+      <div class="kpis">
+        ${kpi(state.findings.length,"Findings received","")}
+        ${kpi(state.findings.filter(f=>f.exploit_status==="verified").length,"Oracle-verified","anti-hallucination","var(--low)")}
+        ${kpi(state.findings.filter(f=>f.cvss_score>=7).length,"High severity","CVSS ≥ 7","var(--critical)")}</div>
+      <div class="panel"><h2>Red findings</h2><p class="section-sub">Each finding is marked verified only when a deterministic oracle confirmed the exploit.</p>${findingCards()}</div>`;
+  }
+
+  $("#tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(b)renderTab(b.dataset.tab);});
+  const saved=localStorage.getItem("triad_theme");if(saved)document.documentElement.dataset.theme=saved;
+  $("#themeToggle").addEventListener("click",()=>{const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;localStorage.setItem("triad_theme",n);});
+  load();
+  </script>
 </body>
 </html>

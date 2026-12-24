@@ -31,3 +31,8 @@ def test_sla_audit_endpoint():
                     json={"clause": "vendor will use best efforts to respond timely"})
     assert r.status_code == 200
     assert r.json()["enforceable"] is False
+
+
+def test_findings_list_endpoint():
+    r = client.get("/api/v1/findings")
+    assert r.status_code == 200 and isinstance(r.json(), list)

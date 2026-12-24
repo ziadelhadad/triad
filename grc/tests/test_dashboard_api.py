@@ -39,4 +39,4 @@ def test_spofs_endpoint_flags_db():
 
 def test_dashboard_served():
     r = client.get("/dashboard")
-    assert r.status_code == 200 and "TRIAD" in r.text and "Risk register" in r.text
+    assert r.status_code == 200 and "TRIAD" in r.text and "risk register" in r.text.lower()
