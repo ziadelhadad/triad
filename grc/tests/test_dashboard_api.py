@@ -40,3 +40,19 @@ def test_spofs_endpoint_flags_db():
 def test_dashboard_served():
     r = client.get("/dashboard")
     assert r.status_code == 200 and "TRIAD" in r.text and "risk register" in r.text.lower()
+
+
+def test_dashboard_assets_served():
+    html = client.get("/dashboard").text
+    for name in ("console.css", "console.js", "archivo.woff2"):
+        assert f"/dashboard/static/{name}" in html
+        assert client.get(f"/dashboard/static/{name}").status_code == 200
+
+
+def test_risk_history_follows_the_score():
+    client.post("/api/v1/findings", json=copy.deepcopy(FINDING))
+    client.post("/api/v1/incidents", json=copy.deepcopy(INCIDENT))
+    shop = next(r for r in client.get("/api/v1/risk/register").json() if r["asset_id"] == "AST-WEB-SHOP")
+    assert [h["by"] for h in shop["history"]][:2] == ["grc", "red"]
+    assert shop["history"][-1]["by"] == "blue"
+    assert shop["history"][-1]["score"] == shop["residual"]

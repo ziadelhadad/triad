@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
@@ -130,20 +131,27 @@ def risk_register() -> list[dict]:
                       title=f"Aggregate risk for {asset['name']}",
                       likelihood=2, impact=6 - tier, methodology="")
         engine.assess(r, 0.0)
+        # Score after each step, so the dashboard can draw how the risk moved and who moved it.
+        history = [{"by": "grc", "cause": "Assigned from asset criticality", "score": r.residual_score}]
         verified = [f for f in FINDINGS.values()
                     if f["payload"]["target_asset"] == asset["asset_id"]
                     and f["payload"]["exploit_status"] == "verified"]
         for f in verified:
             engine.apply_finding(r, verified=True,
                                  chain_length=len(f["payload"].get("chain", [1])))
+            history.append({"by": "red", "cause": f["payload"]["title"], "score": r.residual_score})
         for inc in INCIDENTS.values():
             p = inc["payload"]
             if p["target_asset"] == asset["asset_id"] and p["residual_status"] in {"contained", "remediated"}:
                 engine.apply_containment(r, control_id=p.get("containment_action", "containment"),
                                          effectiveness=0.5)
+                history.append({"by": "blue", "cause": p.get("containment_action", "containment"),
+                                "score": r.residual_score})
         rows.append({"asset_id": r.asset_id, "title": r.title, "tier": tier,
                      "inherent": r.inherent_score, "residual": r.residual_score, "band": r.band,
-                     "drivers": r.drivers, "findings": len(verified)})
+                     "drivers": r.drivers, "findings": len(verified),
+                     "name": asset["name"], "likelihood": r.likelihood, "impact": r.impact,
+                     "history": history})
     return sorted(rows, key=lambda x: -x["residual"])
 
 
@@ -213,6 +221,9 @@ def sla_audit(body: dict) -> dict:
     return gov.audit_sla(str(body.get("clause", "")))
 
 
+app.mount("/dashboard/static", StaticFiles(directory=APP_DIR / "dashboard/static"), name="dashboard-static")
+
+
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard() -> str:
-    return (APP_DIR / "dashboard/index.html").read_text()
+    return (APP_DIR / "dashboard/index.html").read_text(encoding="utf-8")
