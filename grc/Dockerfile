@@ -4,6 +4,7 @@ COPY grc/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY integration/schemas /app/schemas
 COPY integration/mocks /app/mocks
+COPY grc/standards /app/standards
 COPY grc/app /app/app
 RUN useradd -m triad
 USER triad

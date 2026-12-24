@@ -16,11 +16,15 @@ import pathlib
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
+APP_DIR = pathlib.Path(__file__).resolve().parent
 SCHEMA_DIR = pathlib.Path(os.getenv("TRIAD_SCHEMA_DIR", "/app/schemas"))
 SEED_ASSETS = pathlib.Path(os.getenv("TRIAD_SEED_ASSETS", "/app/mocks/assets.json"))
+CATALOGUE = pathlib.Path(os.getenv("TRIAD_CATALOGUE",
+                                   str(APP_DIR.parent / "standards/catalogue.json")))
 
 
 def _registry() -> Registry:
@@ -96,3 +100,79 @@ def post_finding(event: dict) -> dict:
 @app.post("/api/v1/incidents")
 def post_incident(event: dict) -> dict:
     return _ingest(event, "blue.incident", INCIDENT, INCIDENTS, "incident_id")
+
+
+# --- Dashboard-backing read endpoints (CNC 419 demo, G-DEL / I-OPS) ----------
+# Lazy imports keep the three cross-course endpoints working even if the GRC
+# domain modules are not on the path (e.g. the minimal integration image).
+def _grc():
+    import sys
+    sys.path.insert(0, str(APP_DIR))
+    import triad_grc.mapping as mapping
+    import triad_grc.rag as rag
+    import triad_grc.risk as risk
+    import triad_grc.threat_model as tm
+    return rag, mapping, risk, tm
+
+
+@app.get("/api/v1/risk/register")
+def risk_register() -> list[dict]:
+    """Live risk view: inherent risk per in-scope asset, raised by any verified finding received
+    and lowered by any containment recorded in received incidents. Recomputed on each call."""
+    _, _, risk, _ = _grc()
+    engine = risk.RiskEngine("ISO27005/NIST800-30")
+    rows = []
+    for asset in ASSETS.values():
+        if not asset.get("in_scope_for_testing", True):
+            continue
+        tier = asset["criticality_tier"]
+        r = risk.Risk(risk_id=f"R-{asset['asset_id']}", asset_id=asset["asset_id"],
+                      title=f"Aggregate risk for {asset['name']}",
+                      likelihood=2, impact=6 - tier, methodology="")
+        engine.assess(r, 0.0)
+        verified = [f for f in FINDINGS.values()
+                    if f["payload"]["target_asset"] == asset["asset_id"]
+                    and f["payload"]["exploit_status"] == "verified"]
+        for f in verified:
+            engine.apply_finding(r, verified=True,
+                                 chain_length=len(f["payload"].get("chain", [1])))
+        for inc in INCIDENTS.values():
+            p = inc["payload"]
+            if p["target_asset"] == asset["asset_id"] and p["residual_status"] in {"contained", "remediated"}:
+                engine.apply_containment(r, control_id=p.get("containment_action", "containment"),
+                                         effectiveness=0.5)
+        rows.append({"asset_id": r.asset_id, "title": r.title, "tier": tier,
+                     "inherent": r.inherent_score, "residual": r.residual_score, "band": r.band,
+                     "drivers": r.drivers, "findings": len(verified)})
+    return sorted(rows, key=lambda x: -x["residual"])
+
+
+@app.get("/api/v1/mappings")
+def mappings(source: str = "GDPR", target: str = "ISO27001") -> list[dict]:
+    rag, mapping, _, _ = _grc()
+    store = rag.ControlStore.from_catalogue(CATALOGUE)
+    return [m.as_dict() for m in mapping.MappingEngine(store).map_frameworks(source, target)]
+
+
+@app.get("/api/v1/conflicts")
+def conflicts() -> list[dict]:
+    rag, mapping, _, _ = _grc()
+    store = rag.ControlStore.from_catalogue(CATALOGUE)
+    return [{"source": c.source, "target": c.target, "reason": c.reason,
+             "concepts": list(c.concepts)} for c in mapping.MappingEngine(store).conflicts()]
+
+
+@app.get("/api/v1/spofs")
+def spofs() -> list[dict]:
+    _, _, _, tm = _grc()
+    return tm.find_spofs(list(ASSETS.values()))
+
+
+@app.get("/api/v1/incidents")
+def list_incidents() -> list[dict]:
+    return [i["payload"] for i in INCIDENTS.values()]
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard() -> str:
+    return (APP_DIR / "dashboard/index.html").read_text()
