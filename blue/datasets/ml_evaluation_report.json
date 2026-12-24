@@ -1,0 +1,480 @@
+{
+  "dataset": "synthetic hard slice, seed=1337, 400 windows, 50/50 train/test split",
+  "explanation_backend": "shap",
+  "rules_only": {
+    "selected_threshold": 0.1,
+    "confusion_matrix": {
+      "tp": 71,
+      "tn": 59,
+      "fp": 28,
+      "fn": 42,
+      "precision": 0.717,
+      "recall": 0.628,
+      "f1": 0.67,
+      "accuracy": 0.65,
+      "false_positive_rate": 0.322
+    },
+    "threshold_sweep": [
+      {
+        "threshold": 0.0,
+        "tp": 113,
+        "tn": 0,
+        "fp": 87,
+        "fn": 0,
+        "precision": 0.565,
+        "recall": 1.0,
+        "f1": 0.722,
+        "accuracy": 0.565,
+        "false_positive_rate": 1.0
+      },
+      {
+        "threshold": 0.1,
+        "tp": 71,
+        "tn": 59,
+        "fp": 28,
+        "fn": 42,
+        "precision": 0.717,
+        "recall": 0.628,
+        "f1": 0.67,
+        "accuracy": 0.65,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.2,
+        "tp": 71,
+        "tn": 59,
+        "fp": 28,
+        "fn": 42,
+        "precision": 0.717,
+        "recall": 0.628,
+        "f1": 0.67,
+        "accuracy": 0.65,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.3,
+        "tp": 71,
+        "tn": 59,
+        "fp": 28,
+        "fn": 42,
+        "precision": 0.717,
+        "recall": 0.628,
+        "f1": 0.67,
+        "accuracy": 0.65,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.4,
+        "tp": 71,
+        "tn": 59,
+        "fp": 28,
+        "fn": 42,
+        "precision": 0.717,
+        "recall": 0.628,
+        "f1": 0.67,
+        "accuracy": 0.65,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.5,
+        "tp": 71,
+        "tn": 59,
+        "fp": 28,
+        "fn": 42,
+        "precision": 0.717,
+        "recall": 0.628,
+        "f1": 0.67,
+        "accuracy": 0.65,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.6,
+        "tp": 71,
+        "tn": 59,
+        "fp": 28,
+        "fn": 42,
+        "precision": 0.717,
+        "recall": 0.628,
+        "f1": 0.67,
+        "accuracy": 0.65,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.7,
+        "tp": 64,
+        "tn": 66,
+        "fp": 21,
+        "fn": 49,
+        "precision": 0.753,
+        "recall": 0.566,
+        "f1": 0.646,
+        "accuracy": 0.65,
+        "false_positive_rate": 0.241
+      },
+      {
+        "threshold": 0.8,
+        "tp": 47,
+        "tn": 71,
+        "fp": 16,
+        "fn": 66,
+        "precision": 0.746,
+        "recall": 0.416,
+        "f1": 0.534,
+        "accuracy": 0.59,
+        "false_positive_rate": 0.184
+      },
+      {
+        "threshold": 0.9,
+        "tp": 35,
+        "tn": 71,
+        "fp": 16,
+        "fn": 78,
+        "precision": 0.686,
+        "recall": 0.31,
+        "f1": 0.427,
+        "accuracy": 0.53,
+        "false_positive_rate": 0.184
+      },
+      {
+        "threshold": 1.0,
+        "tp": 0,
+        "tn": 87,
+        "fp": 0,
+        "fn": 113,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "accuracy": 0.435,
+        "false_positive_rate": 0.0
+      }
+    ]
+  },
+  "ml_only": {
+    "selected_threshold": 0.4,
+    "confusion_matrix": {
+      "tp": 104,
+      "tn": 86,
+      "fp": 1,
+      "fn": 9,
+      "precision": 0.99,
+      "recall": 0.92,
+      "f1": 0.954,
+      "accuracy": 0.95,
+      "false_positive_rate": 0.011
+    },
+    "threshold_sweep": [
+      {
+        "threshold": 0.0,
+        "tp": 113,
+        "tn": 0,
+        "fp": 87,
+        "fn": 0,
+        "precision": 0.565,
+        "recall": 1.0,
+        "f1": 0.722,
+        "accuracy": 0.565,
+        "false_positive_rate": 1.0
+      },
+      {
+        "threshold": 0.1,
+        "tp": 108,
+        "tn": 77,
+        "fp": 10,
+        "fn": 5,
+        "precision": 0.915,
+        "recall": 0.956,
+        "f1": 0.935,
+        "accuracy": 0.925,
+        "false_positive_rate": 0.115
+      },
+      {
+        "threshold": 0.2,
+        "tp": 106,
+        "tn": 83,
+        "fp": 4,
+        "fn": 7,
+        "precision": 0.964,
+        "recall": 0.938,
+        "f1": 0.951,
+        "accuracy": 0.945,
+        "false_positive_rate": 0.046
+      },
+      {
+        "threshold": 0.3,
+        "tp": 106,
+        "tn": 83,
+        "fp": 4,
+        "fn": 7,
+        "precision": 0.964,
+        "recall": 0.938,
+        "f1": 0.951,
+        "accuracy": 0.945,
+        "false_positive_rate": 0.046
+      },
+      {
+        "threshold": 0.4,
+        "tp": 104,
+        "tn": 86,
+        "fp": 1,
+        "fn": 9,
+        "precision": 0.99,
+        "recall": 0.92,
+        "f1": 0.954,
+        "accuracy": 0.95,
+        "false_positive_rate": 0.011
+      },
+      {
+        "threshold": 0.5,
+        "tp": 102,
+        "tn": 86,
+        "fp": 1,
+        "fn": 11,
+        "precision": 0.99,
+        "recall": 0.903,
+        "f1": 0.944,
+        "accuracy": 0.94,
+        "false_positive_rate": 0.011
+      },
+      {
+        "threshold": 0.6,
+        "tp": 102,
+        "tn": 87,
+        "fp": 0,
+        "fn": 11,
+        "precision": 1.0,
+        "recall": 0.903,
+        "f1": 0.949,
+        "accuracy": 0.945,
+        "false_positive_rate": 0.0
+      },
+      {
+        "threshold": 0.7,
+        "tp": 102,
+        "tn": 87,
+        "fp": 0,
+        "fn": 11,
+        "precision": 1.0,
+        "recall": 0.903,
+        "f1": 0.949,
+        "accuracy": 0.945,
+        "false_positive_rate": 0.0
+      },
+      {
+        "threshold": 0.8,
+        "tp": 101,
+        "tn": 87,
+        "fp": 0,
+        "fn": 12,
+        "precision": 1.0,
+        "recall": 0.894,
+        "f1": 0.944,
+        "accuracy": 0.94,
+        "false_positive_rate": 0.0
+      },
+      {
+        "threshold": 0.9,
+        "tp": 97,
+        "tn": 87,
+        "fp": 0,
+        "fn": 16,
+        "precision": 1.0,
+        "recall": 0.858,
+        "f1": 0.924,
+        "accuracy": 0.92,
+        "false_positive_rate": 0.0
+      },
+      {
+        "threshold": 1.0,
+        "tp": 84,
+        "tn": 87,
+        "fp": 0,
+        "fn": 29,
+        "precision": 1.0,
+        "recall": 0.743,
+        "f1": 0.853,
+        "accuracy": 0.855,
+        "false_positive_rate": 0.0
+      }
+    ]
+  },
+  "hybrid_rules_plus_ml": {
+    "selected_threshold": 1.0,
+    "confusion_matrix": {
+      "tp": 84,
+      "tn": 87,
+      "fp": 0,
+      "fn": 29,
+      "precision": 1.0,
+      "recall": 0.743,
+      "f1": 0.853,
+      "accuracy": 0.855,
+      "false_positive_rate": 0.0
+    },
+    "threshold_sweep": [
+      {
+        "threshold": 0.0,
+        "tp": 113,
+        "tn": 0,
+        "fp": 87,
+        "fn": 0,
+        "precision": 0.565,
+        "recall": 1.0,
+        "f1": 0.722,
+        "accuracy": 0.565,
+        "false_positive_rate": 1.0
+      },
+      {
+        "threshold": 0.1,
+        "tp": 113,
+        "tn": 57,
+        "fp": 30,
+        "fn": 0,
+        "precision": 0.79,
+        "recall": 1.0,
+        "f1": 0.883,
+        "accuracy": 0.85,
+        "false_positive_rate": 0.345
+      },
+      {
+        "threshold": 0.2,
+        "tp": 113,
+        "tn": 59,
+        "fp": 28,
+        "fn": 0,
+        "precision": 0.801,
+        "recall": 1.0,
+        "f1": 0.89,
+        "accuracy": 0.86,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.3,
+        "tp": 113,
+        "tn": 59,
+        "fp": 28,
+        "fn": 0,
+        "precision": 0.801,
+        "recall": 1.0,
+        "f1": 0.89,
+        "accuracy": 0.86,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.4,
+        "tp": 113,
+        "tn": 59,
+        "fp": 28,
+        "fn": 0,
+        "precision": 0.801,
+        "recall": 1.0,
+        "f1": 0.89,
+        "accuracy": 0.86,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.5,
+        "tp": 113,
+        "tn": 59,
+        "fp": 28,
+        "fn": 0,
+        "precision": 0.801,
+        "recall": 1.0,
+        "f1": 0.89,
+        "accuracy": 0.86,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.6,
+        "tp": 113,
+        "tn": 59,
+        "fp": 28,
+        "fn": 0,
+        "precision": 0.801,
+        "recall": 1.0,
+        "f1": 0.89,
+        "accuracy": 0.86,
+        "false_positive_rate": 0.322
+      },
+      {
+        "threshold": 0.7,
+        "tp": 111,
+        "tn": 66,
+        "fp": 21,
+        "fn": 2,
+        "precision": 0.841,
+        "recall": 0.982,
+        "f1": 0.906,
+        "accuracy": 0.885,
+        "false_positive_rate": 0.241
+      },
+      {
+        "threshold": 0.8,
+        "tp": 104,
+        "tn": 71,
+        "fp": 16,
+        "fn": 9,
+        "precision": 0.867,
+        "recall": 0.92,
+        "f1": 0.893,
+        "accuracy": 0.875,
+        "false_positive_rate": 0.184
+      },
+      {
+        "threshold": 0.9,
+        "tp": 101,
+        "tn": 71,
+        "fp": 16,
+        "fn": 12,
+        "precision": 0.863,
+        "recall": 0.894,
+        "f1": 0.878,
+        "accuracy": 0.86,
+        "false_positive_rate": 0.184
+      },
+      {
+        "threshold": 1.0,
+        "tp": 84,
+        "tn": 87,
+        "fp": 0,
+        "fn": 29,
+        "precision": 1.0,
+        "recall": 0.743,
+        "f1": 0.853,
+        "accuracy": 0.855,
+        "false_positive_rate": 0.0
+      }
+    ]
+  },
+  "sample_ml_explanation": {
+    "window_index": 0,
+    "result": {
+      "malicious": false,
+      "confidence": 0.0,
+      "anomaly_score": 0.0721,
+      "top_features": [
+        {
+          "feature": "n_dns",
+          "value": 0.0,
+          "contribution": 0.2251
+        },
+        {
+          "feature": "max_dns_entropy",
+          "value": 0.0,
+          "contribution": -0.2251
+        },
+        {
+          "feature": "n_auth_success",
+          "value": 0.0,
+          "contribution": 0.1824
+        },
+        {
+          "feature": "fail_ratio",
+          "value": 1.0,
+          "contribution": -0.1824
+        }
+      ],
+      "method": "shap"
+    }
+  },
+  "note": "Hybrid takes the max of the rule confidence and the ML P(malicious), so the ML recovers evasive attacks the rules miss while the rules keep precision high. Confidence and explanation (SHAP or impurity-importance attributions) are separate fields on every ML decision."
+}
