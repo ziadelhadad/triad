@@ -23,12 +23,32 @@ class EchoLLM:
 
 
 def get_llm() -> LLM:
+    """Return the configured provider wrapped so that a missing key, a rate-limit (HTTP 429) or any
+    network error falls back to the offline EchoLLM instead of breaking the agent. Groq is the
+    default free provider (OpenAI-compatible); see .env.example."""
     provider = os.getenv("LLM_PROVIDER", "").lower()
     if provider == "ollama":
-        return _OllamaLLM()
-    if provider in {"anthropic", "openai"}:
-        return _OpenAICompatLLM(provider)
+        return _FallbackLLM(_OllamaLLM())
+    if provider in {"anthropic", "openai", "groq"}:
+        if not os.getenv("LLM_API_KEY"):
+            return EchoLLM()  # no key configured → offline, never a failed call
+        return _FallbackLLM(_OpenAICompatLLM(provider))
     return EchoLLM()
+
+
+class _FallbackLLM:
+    """Wraps a real provider: on any error (missing key, 429 rate-limit, timeout, network) it
+    returns the offline EchoLLM response so the exercise never fails because of the LLM."""
+
+    def __init__(self, inner: LLM) -> None:
+        self.inner = inner
+        self._echo = EchoLLM()
+
+    def complete(self, system: str, user: str) -> str:
+        try:
+            return self.inner.complete(system, user)
+        except Exception:
+            return self._echo.complete(system, user)
 
 
 class _OllamaLLM:
@@ -46,26 +66,51 @@ class _OllamaLLM:
         return r.json()["message"]["content"]
 
 
+_DEFAULT_MODELS = {"anthropic": "claude-haiku-5-5", "openai": "gpt-4o-mini",
+                   "groq": "openai/gpt-oss-120b"}
+_OPENAI_COMPAT_BASE = {"openai": "https://api.openai.com/v1",
+                       "groq": "https://api.groq.com/openai/v1"}
+
+# Client-side spacing so a free Groq key stays under its limit (10 req/min -> >=6s apart).
+_MIN_INTERVAL_SEC = {"groq": 6.5}
+_last_call_at: dict[str, float] = {}
+
+
 class _OpenAICompatLLM:
-    """Minimal client for Anthropic or OpenAI chat APIs; kept dependency-light on purpose."""
+    """Minimal client for Anthropic, OpenAI or Groq chat APIs; kept dependency-light on purpose.
+    Groq is OpenAI-compatible, so it shares the OpenAI request shape (different base URL)."""
 
     def __init__(self, provider: str) -> None:
         self.provider = provider
-        self.model = os.getenv("LLM_MODEL", "claude-haiku-5-5" if provider == "anthropic" else "gpt-4o-mini")
+        self.model = os.getenv("LLM_MODEL", _DEFAULT_MODELS.get(provider, "gpt-4o-mini"))
         self.key = os.getenv("LLM_API_KEY", "")
+        # max_tokens kept modest to respect Groq's 8K tokens/min free tier.
+        self.max_tokens = int(os.getenv("LLM_MAX_TOKENS", "1024"))
+
+    def _throttle(self) -> None:
+        interval = _MIN_INTERVAL_SEC.get(self.provider)
+        if not interval:
+            return
+        import time
+        wait = interval - (time.monotonic() - _last_call_at.get(self.provider, 0.0))
+        if wait > 0:
+            time.sleep(wait)
+        _last_call_at[self.provider] = time.monotonic()
 
     def complete(self, system: str, user: str) -> str:
         import httpx
         if self.provider == "anthropic":
             r = httpx.post("https://api.anthropic.com/v1/messages", timeout=120,
                            headers={"x-api-key": self.key, "anthropic-version": "2023-06-01"},
-                           json={"model": self.model, "max_tokens": 1024, "system": system,
+                           json={"model": self.model, "max_tokens": self.max_tokens, "system": system,
                                  "messages": [{"role": "user", "content": user}]})
             r.raise_for_status()
             return "".join(b.get("text", "") for b in r.json()["content"])
-        r = httpx.post("https://api.openai.com/v1/chat/completions", timeout=120,
+        self._throttle()
+        base = _OPENAI_COMPAT_BASE.get(self.provider, "https://api.openai.com/v1")
+        r = httpx.post(f"{base}/chat/completions", timeout=120,
                        headers={"Authorization": f"Bearer {self.key}"},
-                       json={"model": self.model,
+                       json={"model": self.model, "max_tokens": self.max_tokens,
                              "messages": [{"role": "system", "content": system},
                                           {"role": "user", "content": user}]})
         r.raise_for_status()
