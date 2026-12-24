@@ -2,3 +2,9 @@ fastapi==0.115.6
 uvicorn[standard]==0.34.0
 jsonschema==4.23.0
 httpx==0.28.1
+numpy==2.2.1
+scikit-learn==1.6.0
+# SHAP is optional: ml.py uses it for exact tree SHAP values when importable and otherwise falls
+# back to impurity-importance attributions (so the image stays lean and `docker compose up` is
+# reliable). To produce true SHAP explanations, `pip install shap==0.46.0` in the Blue environment;
+# the committed ml_evaluation_report.json was generated with SHAP active (explanation_backend:shap).
