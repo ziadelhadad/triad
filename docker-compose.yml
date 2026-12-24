@@ -23,7 +23,7 @@ services:
     ports: ["127.0.0.1:8018:8000"]
     environment:
       GRC_URL: http://grc-api:8000
-      RED_TARGET_ALLOWLIST: juice-shop,nilecart-shop,nilecart-chatbot,crapi-web,127.0.0.1,localhost,10.50.0.0/16
+      RED_TARGET_ALLOWLIST: juice-shop,nilecart,crapi-web,127.0.0.1,localhost,10.50.0.0/16
     networks: [mgmt, targets]
     depends_on: {grc-api: {condition: service_healthy}}
 
@@ -41,6 +41,14 @@ services:
     image: bkimminich/juice-shop:v17.1.1
     restart: unless-stopped
     networks: [targets]
+
+  # NileCart — synthetic vulnerable target enterprise (deliberately insecure; internal-only).
+  nilecart:
+    build: ./targets/nilecart
+    restart: unless-stopped
+    # Published on the host only for the scripted demo; remove the ports line to keep it internal.
+    ports: ["127.0.0.1:8020:8000"]
+    networks: [targets, mgmt]
 
   # ---- Local LLM (vulnerable NileCart chatbot backend; CPU-only) ----------
   ollama:
