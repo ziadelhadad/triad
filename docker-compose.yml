@@ -49,6 +49,17 @@ services:
     volumes: [ollama:/root/.ollama]
     networks: [targets]
 
+  # ---- n8n glue (self-hosted; webhooks/approvals/alerts ONLY, per instructor rules) ----
+  n8n:
+    image: n8nio/n8n:1.70.0
+    profiles: [glue]
+    environment:
+      N8N_SECURE_COOKIE: "false"
+      GENERIC_TIMEZONE: Africa/Cairo
+    ports: ["127.0.0.1:5678:5678"]
+    volumes: [n8n:/home/node/.n8n, ./integration/n8n:/workflows:ro]
+    networks: [mgmt]
+
 networks:
   mgmt: {}
   targets:
@@ -56,3 +67,4 @@ networks:
 
 volumes:
   ollama: {}
+  n8n: {}

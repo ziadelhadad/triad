@@ -1,0 +1,17 @@
+{
+  "name": "TRIAD — Containment approval (glue)",
+  "nodes": [
+    {"parameters": {"httpMethod": "POST", "path": "triad/approval"}, "name": "Webhook: pending_approval", "type": "n8n-nodes-base.webhook", "typeVersion": 1, "position": [240, 300], "webhookId": "triad-approval"},
+    {"parameters": {"conditions": {"string": [{"value1": "={{$json[\"action\"]}}", "value2": "pending_approval"}]}}, "name": "Is pending_approval?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 300]},
+    {"parameters": {"message": "=Approve containment {{$json[\"containment_action\"]}} on {{$json[\"target_asset\"]}}? Reason: {{$json[\"explanation\"][\"summary\"]}}"}, "name": "Request human approval", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [680, 220]},
+    {"parameters": {"url": "=http://blue-pipeline:8000/api/v1/containment/execute", "method": "POST", "sendBody": true, "jsonParameters": true}, "name": "On approve: execute", "type": "n8n-nodes-base.httpRequest", "typeVersion": 3, "position": [900, 220]}
+  ],
+  "connections": {
+    "Webhook: pending_approval": {"main": [[{"node": "Is pending_approval?", "type": "main", "index": 0}]]},
+    "Is pending_approval?": {"main": [[{"node": "Request human approval", "type": "main", "index": 0}]]},
+    "Request human approval": {"main": [[{"node": "On approve: execute", "type": "main", "index": 0}]]}
+  },
+  "active": false,
+  "settings": {},
+  "_note": "Glue only: approval + callback. Core containment logic stays in blue/app/triad_blue/soar.py."
+}
