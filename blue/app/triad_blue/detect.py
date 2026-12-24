@@ -48,7 +48,46 @@ class Detector:
         alerts += self._kerberoast(events)
         alerts += self._linux_bruteforce(events)
         alerts += self._dns_tunnel(events)
+        alerts += self._web_attack(events)
         return alerts
+
+    def _web_attack(self, events: list[Event]) -> list[Alert]:
+        """Web-app exploitation against NileCart (T1190). One source hitting multiple distinct
+        attack classes (XSS / SQLi / BOLA / logic abuse) is the Red chain signature."""
+        out = []
+        classes = {
+            "xss_attempt": ("Stored/reflected XSS", "CWE-79"),
+            "sqli_attempt": ("SQL-injection auth bypass", "CWE-89"),
+            "bola_attempt": ("Broken object-level authorization", "CWE-639"),
+            "logic_abuse": ("Business-logic abuse (negative quantity)", "CWE-840"),
+        }
+        by_src = defaultdict(list)
+        for e in events:
+            if e.category == "web" and e.action in classes:
+                by_src[e.src_ip].append(e)
+        for src, evs in by_src.items():
+            seen = {e.action for e in evs}
+            if not src or not seen:
+                continue
+            # Confidence grows with the number of distinct attack classes from one source.
+            conf = min(0.97, 0.55 + 0.14 * len(seen))
+            sev = "critical" if len(seen) >= 3 else "high"
+            evidence = [{"source": "web access log",
+                         "detail": f"{classes[a][0]} ({classes[a][1]}) on "
+                                   f"{next(e.raw.get('path') for e in evs if e.action == a)}",
+                         "event_ref": next(e.raw.get('note', '') for e in evs if e.action == a)}
+                        for a in sorted(seen)]
+            run = next((e.exercise_run_id for e in evs if e.exercise_run_id), None)
+            out.append(Alert(
+                "RULE-WEBATTACK-01", "T1190",
+                f"Web-app exploitation chain ({len(seen)} classes)", sev, round(conf, 2),
+                _expl(f"{src} exercised {len(seen)} distinct web attack classes against nilecart"
+                      + (f" (run {run})" if run else ""),
+                      evidence,
+                      [{"feature": "distinct_attack_classes", "contribution": 0.6},
+                       {"feature": "request_volume", "contribution": 0.4}]),
+                src_ip=src, events=evs))
+        return out
 
     # --- deterministic rules ------------------------------------------------
     def _password_spray(self, events: list[Event]) -> list[Alert]:

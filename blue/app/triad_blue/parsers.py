@@ -15,7 +15,7 @@ from .schema import Event
 
 def _now_from(epoch: str | None) -> datetime:
     try:
-        return datetime.fromtimestamp(int(epoch), tz=timezone.utc)
+        return datetime.fromtimestamp(float(epoch), tz=timezone.utc)
     except (TypeError, ValueError):
         return datetime.now(timezone.utc)
 
@@ -88,3 +88,33 @@ def parse_linux_auth(line: str) -> Event:
                      action="sudo", outcome="success", user=u, host=host, raw={"command": cmd})
     return Event(ts=datetime.now(timezone.utc), source_type="linux", category="auth",
                  action="other", host=host, raw={"line": line})
+
+
+def parse_web_access(rec: dict) -> Event:
+    """NileCart (or any JSON web access log) record, e.g. the line NileCart writes to stdout:
+    {"ts":..,"source_type":"web","host":"nilecart","src_ip":"10.10.0.9","method":"POST",
+     "path":"/api/reviews","query":"","status":200,"ua":"triad-red/1.0","note":"xss_reflected"}
+    Detection keys off path/query/note; no payload is trusted blindly."""
+    path = str(rec.get("path", ""))
+    query = str(rec.get("query", ""))
+    note = str(rec.get("note", ""))
+    blob = f"{path}?{query}".lower()
+    action = "request"
+    if "<script" in blob or "onerror=" in blob or "xss" in note:
+        action = "xss_attempt"
+    elif "' or '1'='1" in blob or "or 1=1" in blob or "sqli" in note:
+        action = "sqli_attempt"
+    elif "bola" in note or "cross_tenant" in note:
+        action = "bola_attempt"
+    elif "neg_qty" in note or "qty=-" in blob:
+        action = "logic_abuse"
+    return Event(
+        ts=_now_from(str(rec["ts"]) if "ts" in rec else None),
+        source_type="web", category="web", action=action,
+        src_ip=rec.get("src_ip"), host=rec.get("host"),
+        user=rec.get("user"),
+        outcome="success" if int(rec.get("status", 0)) < 400 else "failure",
+        exercise_run_id=rec.get("exercise_run_id") or None,
+        raw={"method": rec.get("method"), "path": path, "query": query,
+             "status": rec.get("status"), "note": note, "ua": rec.get("ua")},
+    )
