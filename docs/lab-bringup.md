@@ -34,6 +34,29 @@ the correlated critical T1190 alert — the GRC→Red→Blue→GRC loop against 
 - **Firewall**: an emulator container emits FortiGate/Cisco ASA formatted lines → their parsers.
 These container log formats are byte-identical to the vendors', so the parsers are production-shaped.
 
+## Running it on Windows PowerShell (no bash)
+Every demo has a pure-Python entry point and a PowerShell launcher, so nothing needs a bash shell:
+
+```powershell
+# full Docker lab (Samba AD + firewall/telemetry):
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 labup
+
+# the three required scenarios, printed with their ATT&CK IDs (pure Python, no Docker needed):
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 lab
+#   == exercise_run_id: EXR-LAB-DEMO ==
+#   S1 ... ALERT RULE-ARPSPOOF-01 [high] T1557.002 ; ANOM-DNS-ENTROPY-01 [high] T1071.004
+#   S2 ... ALERT RULE-PWSPRAY-01 [high] T1110.003 ; RULE-KERBEROAST-01 [high] T1558.003
+#   S3 ... ALERT RULE-SSH-BRUTE-01 [medium] T1110.001 ; RULE-LINPRIVESC-01 [critical] T1053.003
+
+# the live web Purple demo (start the target first):
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 up
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 live
+```
+
+Direct Python equivalents (any OS): `python scripts/run_lab_scenarios.py` and
+`python scripts/demo_live.py`. The `lab` scenario runner is the evidence for B-SIM-01 and is what to
+screen-record for the CNC 411 demo video.
+
 ## Safety
 The `targets` network is `internal: true` — no route off-host. The Red allowlist
 (`RED_TARGET_ALLOWLIST`) is enforced in-process before any request leaves. Synthetic data only.
