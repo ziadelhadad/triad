@@ -49,7 +49,52 @@ class Detector:
         alerts += self._linux_bruteforce(events)
         alerts += self._dns_tunnel(events)
         alerts += self._web_attack(events)
+        alerts += self._arp_spoof(events)
+        alerts += self._privesc_persistence(events)
         return alerts
+
+    def _arp_spoof(self, events: list[Event]) -> list[Alert]:
+        """ARP cache poisoning / MAC conflict (T1557.002) — the S1 network scenario's first stage."""
+        arp = [e for e in events if e.category == "network" and e.action == "arp_conflict"]
+        if not arp:
+            return []
+        src = next((e.src_ip for e in arp if e.src_ip), None)
+        tunnel = any(e.category == "dns" and e.action == "query"
+                     and len(str(e.raw.get("qname", "")).split(".")[0]) >= 20 for e in events)
+        conf = 0.9 if tunnel else 0.75
+        summary = (f"ARP MAC conflicts from {src}" +
+                   (" followed by long-label DNS (likely MITM + exfil)" if tunnel else ""))
+        return [Alert("RULE-ARPSPOOF-01", "T1557.002", "ARP cache poisoning", "high", conf,
+                      _expl(summary, [{"source": "suricata", "detail": f"{len(arp)} ARP conflict events",
+                                       "event_ref": "n/a"}],
+                            [{"feature": "arp_conflicts", "contribution": 0.7},
+                             {"feature": "followed_by_dns_tunnel", "contribution": 0.3}]),
+                      src_ip=src, events=arp)]
+
+    def _privesc_persistence(self, events: list[Event]) -> list[Alert]:
+        """Linux privilege escalation + persistence (T1548.003 sudo abuse, T1053.003 cron) — the
+        S3 scenario's later stages. Highest confidence when it follows an SSH brute-force."""
+        sudo = [e for e in events if e.category == "process" and e.action == "sudo"]
+        cron = [e for e in events if e.category == "process" and e.action == "cron_install"]
+        if not (sudo or cron):
+            return []
+        brute = any(e.source_type == "linux" and e.action == "login_failure" for e in events)
+        techniques = []
+        if sudo:
+            techniques.append(("T1548.003", "sudo misconfiguration abuse"))
+        if cron:
+            techniques.append(("T1053.003", "cron persistence"))
+        conf = min(0.95, 0.6 + 0.15 * len(techniques) + (0.1 if brute else 0))
+        sev = "critical" if (cron and brute) else "high"
+        return [Alert("RULE-LINPRIVESC-01", techniques[-1][0],
+                      "Linux privilege escalation / persistence", sev, round(conf, 2),
+                      _expl("; ".join(t[1] for t in techniques)
+                            + (" following SSH brute force" if brute else ""),
+                            [{"source": "auditd", "detail": t[1], "event_ref": "n/a"} for t in techniques],
+                            [{"feature": "sudo_abuse", "contribution": 0.4},
+                             {"feature": "cron_persistence", "contribution": 0.4},
+                             {"feature": "preceded_by_bruteforce", "contribution": 0.2}]),
+                      events=sudo + cron)]
 
     def _web_attack(self, events: list[Event]) -> list[Alert]:
         """Web-app exploitation against NileCart (T1190). One source hitting multiple distinct
