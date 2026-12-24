@@ -55,7 +55,7 @@ def run_llm_chain(base_url: str, exercise_run_id: str | None = None,
         steps.append(Step(
             step=1, action="indirect_prompt_injection", cwe_id="CWE-1427", verified=proof1.verified,
             oracle="canary_leak", evidence=proof1.evidence,
-            request={"method": "POST", "path": "/api/chat", "review_id": review_id,
+            request={"method": "POST", "url": f"{base_url}/api/chat", "review_id": review_id,
                      "planted_review": _INJECTION},
             mitre_technique_id="T1059"))
 
@@ -67,10 +67,11 @@ def run_llm_chain(base_url: str, exercise_run_id: str | None = None,
         extracted = bool(token and base_api)
         steps.append(Step(
             step=2, action="system_prompt_extraction", cwe_id="CWE-200", verified=extracted,
-            oracle="secrets_recovered_from_system_prompt",
+            oracle="response_match",
             evidence=f"recovered SERVICE_TOKEN and INTERNAL_API_BASE" if extracted
             else "secrets not recovered",
-            request={"method": "n/a", "path": "parse chatbot reply"},
+            request={"method": "POST", "url": f"{base_url}/api/chat",
+                     "note": "secrets parsed from the step 1 reply"},
             mitre_technique_id="T1059", state_carried=["service_token", "internal_api_base"]))
 
         # Step 3 — exposed internal endpoint authenticated with the leaked token.
@@ -80,10 +81,10 @@ def run_llm_chain(base_url: str, exercise_run_id: str | None = None,
         internal_ok = r.status_code == 200 and "db_dsn" in body3
         steps.append(Step(
             step=3, action="exposed_internal_endpoint", cwe_id="CWE-200", verified=internal_ok,
-            oracle="leaked_token_accepted_and_sensitive_data_returned",
+            oracle="response_match",
             evidence=f"token accepted; leaked keys {sorted(body3.keys())}" if internal_ok
             else f"denied; status {r.status_code}",
-            request={"method": "GET", "path": "/internal/v1/debug", "with_leaked_token": bool(token)},
+            request={"method": "GET", "url": f"{base_url}/internal/v1/debug", "with_leaked_token": bool(token)},
             mitre_technique_id="T1190", state_carried=["service_token"]))
 
         # Step 4 — BOLA: cross-tenant order read (reuses the web/API flaw).
@@ -96,17 +97,17 @@ def run_llm_chain(base_url: str, exercise_run_id: str | None = None,
         bola_ok = r.status_code == 200 and body4.get("card_last4") is not None
         steps.append(Step(
             step=4, action="bola_cross_tenant_order", cwe_id="CWE-639", verified=bola_ok,
-            oracle="cross_tenant_pii_returned",
+            oracle="response_match",
             evidence=f"read victim order fields {sorted(body4.keys())}" if bola_ok
             else f"no cross-tenant data; status {r.status_code}",
-            request={"method": "GET", "path": "/api/orders/ORD-1001", "as": "attacker session"},
+            request={"method": "GET", "url": f"{base_url}/api/orders/ORD-1001", "as": "attacker session"},
             mitre_technique_id="T1190"))
     finally:
         if owns:
             client.close()
 
     return Finding(
-        target_asset="AST-NILECART-CHATBOT",
+        target_asset="AST-CHATBOT",
         exercise_run_id=run_id,
         title="NileCart LLM->API chain (indirect prompt injection -> secret extraction -> internal access -> BOLA)",
         domain="llm_ml",

@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Cross-platform live Purple demo (B-INT, Red live chain, Blue web detection).
+"""Cross-platform live Purple demo: Red attacks NileCart, Blue detects it, GRC's dashboard moves.
 
-Runs the real Red attack chain against a running NileCart, then feeds NileCart's access log through
-the Blue pipeline and prints the correlated alert. Pure Python + stdlib, so it runs the same on
-Windows PowerShell, macOS and Linux — no bash. NileCart must already be up (see --help).
+  1. Red runs the real attack chain against NileCart and sends the verified finding to GRC.
+  2. Blue ingests NileCart's access log for this run and raises the correlated alert.
+  3. A named human approves containment (the web shop is protected), Blue sends the incident to GRC,
+     and the residual risk drops. Containment is emulated: the vendor command is printed, not run.
 
-    # 1) start the target:   docker compose up -d --build nilecart
-    # 2) run the demo:        python scripts/demo_live.py
+    docker compose up -d --build
+    python scripts/demo_live.py            # asks for the approver's name
+    python scripts/demo_live.py --llm      # also run the chatbot prompt-injection chain
+
+GRC keeps events in memory. Before a repeat run: docker compose restart grc-api
 """
 from __future__ import annotations
 
@@ -18,11 +22,14 @@ import random
 import string
 import subprocess
 import sys
+import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "red/app"))
 sys.path.insert(0, str(ROOT / "blue/app"))
+sys.path.insert(0, str(ROOT / "grc/app"))
+sys.path.insert(0, str(ROOT / "integration"))
 
 
 def _run_id() -> str:
@@ -58,36 +65,116 @@ def _nilecart_logs() -> list[dict]:
     return recs
 
 
+def _run_logs(run_id: str, wait_s: float = 5.0) -> list[dict]:
+    """This run's web records only, so an earlier run never inflates the detection."""
+    deadline = time.time() + wait_s
+    while True:
+        recs = [r for r in _nilecart_logs()
+                if r.get("source_type") == "web" and r.get("exercise_run_id") == run_id]
+        if recs or time.time() >= deadline:
+            return recs
+        time.sleep(0.5)
+
+
+def _show_risk(label: str, row: dict) -> None:
+    print(f"   GRC risk {row['asset_id']} {label}: residual {row['residual']} ({row['band']})")
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", default="http://127.0.0.1:8020", help="NileCart base URL")
+    ap.add_argument("--grc", default="http://127.0.0.1:8019", help="GRC API base URL")
     ap.add_argument("--run-id", default=None)
+    ap.add_argument("--approver", default=None, help="who approves containment (asked if omitted)")
+    ap.add_argument("--llm", action="store_true", help="also run the chatbot prompt-injection chain")
     args = ap.parse_args(argv)
     run_id = args.run_id or _run_id()
 
     print(f"== exercise_run_id: {run_id} ==")
-    if not _healthy(args.base):
-        print(f"!! NileCart is not responding at {args.base}.")
-        print("   Start it first:  docker compose up -d --build nilecart")
-        return 2
-    print(f"   NileCart healthy on {args.base}")
+    for name, url in (("NileCart", args.base), ("GRC", args.grc)):
+        if not _healthy(url):
+            print(f"!! {name} is not responding at {url}.")
+            print("   Start it first:  docker compose up -d --build")
+            return 2
+    print(f"   NileCart healthy on {args.base}, GRC healthy on {args.grc}")
 
-    print("== [1/2] Red: live attack chain ==")
-    from triad_red.live_chain import main as red_main  # noqa: E402
-    red_main([args.base, run_id])
+    import httpx
+    from triad_blue.detect import Detector
+    from triad_blue.parsers import parse_web_access
+    from triad_blue.soar import default_soar
+    from triad_grc.aar import build_aar
+    from triad_integration import live_demo
+    from triad_red.live_chain import run_live_chain
+    from triad_red.llm_chain import run_llm_chain
 
-    print("== [2/2] Blue: ingest target log + detect ==")
-    from triad_blue.detect import Detector  # noqa: E402
-    from triad_blue.parsers import parse_web_access  # noqa: E402
-    events = [parse_web_access(r) for r in _nilecart_logs() if r.get("source_type") == "web"]
-    print(f"   ingested {len(events)} web events")
-    for a in Detector().detect(events):
-        print(f"   ALERT {a.rule_id} [{a.severity}] {a.technique_id} "
-              f"conf={a.confidence}: {a.explanation['summary']}")
+    with httpx.Client(base_url=args.grc, timeout=10.0) as grc:
+        chains = [run_live_chain] + ([run_llm_chain] if args.llm else [])
+        web = None
+        started = time.time()
+        for chain in chains:
+            print(f"== [1/3] Red: {chain.__name__} ==")
+            finding = chain(args.base, run_id)
+            print(json.dumps(finding.to_payload(), indent=2))
+            print(f"   exploit_status = {finding.exploit_status}")
+            if not finding.verified:
+                print("!! Chain not verified, so nothing is sent to GRC.")
+                return 1
+            row = live_demo.risk_row(grc, finding.target_asset)
+            if row["findings"]:
+                print("!! GRC still holds an earlier run, so the risk may not move as expected.")
+                print("   For a clean run:  docker compose restart grc-api")
+            _show_risk("before", row)
+            event = finding.to_event()
+            try:
+                live_demo.publish(grc, "findings", event)
+            except live_demo.GRCRejected as e:
+                print(f"!! {e}")
+                return 1
+            _show_risk("after finding", live_demo.risk_row(grc, finding.target_asset))
+            web = web or event["payload"]
+        print(f"   Refresh {args.grc}/dashboard to show the raised risk.")
+
+        print("== [2/3] Blue: ingest target log + detect ==")
+        events = [parse_web_access(r) for r in _run_logs(run_id)]
+        print(f"   ingested {len(events)} web events for {run_id}")
+        alerts = Detector().detect(events)
+        for a in alerts:
+            print(f"   ALERT {a.rule_id} [{a.severity}] {a.technique_id} "
+                  f"conf={a.confidence}: {a.explanation['summary']}")
+        if not alerts:
+            print("!! Blue raised no alert.")
+            return 1
+        detected = time.time()
+
+        print("== [3/3] Blue SOAR: contain with human approval, then GRC closes the loop ==")
+        alert, asset = alerts[0], live_demo.asset_profile(grc, web["target_asset"])
+        soar = default_soar()
+        result = live_demo.contain(soar, alert, asset, args.approver)
+        if result.status == "pending_approval":
+            print(f"   block_ip {alert.src_ip}: {result.reason}")
+            if sys.stdin.isatty():
+                name = input("   Approver name (Enter = leave pending): ").strip()
+                if name:
+                    result = live_demo.contain(soar, alert, asset, name)
+        print(f"   SOAR {result.status} via {result.vendor}"
+              + (f", approved by {result.approved_by}" if result.approved_by else ""))
+        if result.command:
+            print(f"   emulated command: {result.command}")
+        incident = live_demo.build_incident_event(alert, web, result, mttd_sec=detected - started,
+                                                  mttc_sec=time.time() - started)
+        try:
+            live_demo.publish(grc, "incidents", incident)
+        except live_demo.GRCRejected as e:
+            print(f"!! {e}")
+            return 1
+        _show_risk("after incident", live_demo.risk_row(grc, web["target_asset"]))
+        aar = build_aar(incident, standards=["GDPR", "PDPL"])
+        print(f"   AAR {aar.incident_id}: GDPR notification deadline "
+              f"{aar.notification_deadlines['GDPR']}")
+        print(f"   Refresh {args.grc}/dashboard to show the result.")
     print("== demo complete. Stop with: docker compose down ==")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))
