@@ -120,3 +120,38 @@ def parse_web_access(rec: dict) -> Event:
         raw={"method": rec.get("method"), "path": path, "query": query,
              "status": rec.get("status"), "note": note, "ua": rec.get("ua")},
     )
+
+
+def parse_suricata(rec: dict) -> Event:
+    """Suricata/Zeek EVE-JSON network record (network metadata — ARP, DNS), e.g.:
+    {"event_type":"anomaly","anomaly":{"event":"arp_mac_conflict"},"src_ip":"10.50.30.9"} or
+    {"event_type":"dns","dns":{"rrname":"<long-label>.exfil.example"},"src_ip":"10.50.30.9"}"""
+    et = rec.get("event_type")
+    if et == "dns":
+        q = str(rec.get("dns", {}).get("rrname", rec.get("qname", "")))
+        return Event(ts=_now_from(rec.get("ts")), source_type="suricata", category="dns",
+                     action="query", src_ip=rec.get("src_ip"), raw={"qname": q})
+    if et in {"anomaly", "arp"} and ("arp" in str(rec).lower()):
+        return Event(ts=_now_from(rec.get("ts")), source_type="suricata", category="network",
+                     action="arp_conflict", src_ip=rec.get("src_ip"), dst_ip=rec.get("dst_ip"),
+                     raw={"detail": rec.get("anomaly", rec)})
+    return Event(ts=_now_from(rec.get("ts")), source_type="suricata", category="network",
+                 action="other", src_ip=rec.get("src_ip"), raw={"rec": rec})
+
+
+def parse_auditd(line: str) -> Event:
+    """Linux auditd line for privilege abuse / persistence, e.g.:
+    type=USER_CMD ... cwd="/root" cmd=... terminal=? res=success  (sudo misconfig abuse) or
+    type=SYSCALL ... exe="/usr/bin/crontab" key="persistence"      (cron persistence)"""
+    host = None
+    if "crontab" in line or 'key="persistence"' in line or "cron" in line.lower():
+        return Event(ts=datetime.now(timezone.utc), source_type="linux", category="process",
+                     action="cron_install", outcome="success", host=host,
+                     raw={"detail": "crontab/cron persistence", "line": line[:200]})
+    if "USER_CMD" in line or "sudo" in line.lower():
+        m = re.search(r'\bauid=(\S+)|\buid=(\S+)', line)
+        return Event(ts=datetime.now(timezone.utc), source_type="linux", category="process",
+                     action="sudo", outcome="success", host=host,
+                     raw={"detail": "sudo/privilege command", "line": line[:200]})
+    return Event(ts=datetime.now(timezone.utc), source_type="linux", category="process",
+                 action="auditd_other", raw={"line": line[:200]})

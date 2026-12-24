@@ -50,6 +50,30 @@ services:
     ports: ["127.0.0.1:8020:8000"]
     networks: [targets, mgmt]
 
+  # ---- Lab telemetry (CNC 411) — non-web scenarios S1/S2/S3 -----------------
+  # Emits labeled, format-accurate FortiGate/Cisco/Windows/Linux/Suricata logs for the three
+  # multi-stage attack scenarios. Primary, reproducible telemetry source (ADR-0001, no EVE-NG).
+  lab-telemetry:
+    build: ./targets/lab/telemetry
+    profiles: [lab]
+    networks: [targets]
+
+  # Optional live hosts (best-effort; NOT required for the demo — the generator above produces the
+  # same byte-format logs the Blue parsers consume, so `docker compose up` never depends on these).
+  samba-ad:
+    image: instantlinux/samba-dc:latest
+    profiles: [lab]
+    environment:
+      REALM: NILECART.TEST
+      DOMAIN_ACTION: provision
+    networks: [targets]
+
+  linux-host:
+    image: ubuntu:24.04
+    profiles: [lab]
+    command: ["sleep", "infinity"]
+    networks: [targets]
+
   # ---- Local LLM (vulnerable NileCart chatbot backend; CPU-only) ----------
   ollama:
     image: ollama/ollama:0.5.4
