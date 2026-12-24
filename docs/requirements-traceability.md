@@ -13,12 +13,17 @@ item and data-exchange field is listed once, with an owner and the evidence that
 - Status: `TODO` · `WIP` · `DONE` · `STRETCH` (graded stretch / extra credit, not mandatory).
 
 **Status summary (as of 2026-12-24, reconciled against code + tests on `main`):**
-**98 DONE · 50 WIP · 23 TODO · 1 STRETCH.** A row is `DONE` only where code or a passing test on
-`main` proves it. Most `WIP` rows are report sections (drafted, awaiting final length + real
-screenshots) or capabilities present in code but not yet exercised against a live lab container.
-Most `TODO` rows are the demo videos and the oral defense. The LLM prompt-injection chain, the Blue
-ML detector (scikit-learn + SHAP), the Docker lab scenarios (ARP spoof, SSH→sudo→cron privesc), and
-the GRC policy-hierarchy / AI-model-register / SLA-audit generators are now DONE (PRs #12–#16).
+**134 DONE · 15 WIP · 22 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
+written report text on `main` proves it. The remaining **WIP** rows are: the three report PDFs
+reaching final 8–10pp *once screenshots are pasted in* (R/B/G-DEL-01, -04/-05), a few not-yet-built
+capabilities (SSRF demonstrated finding, mobile/API adapters, LLM-based alert triage, CSIRT
+escalation matrix), the recorded continuous demo, and team teach-backs. The remaining **TODO** rows
+are the **demo videos and the oral defense** (human-only) and a set of deliberately out-of-scope
+breadth items (CORS/clickjacking, workflow-bypass/privesc web findings, insecure-LLM-output→XSS, the
+crAPI-style API target). Everything the code can prove is now DONE — the LLM prompt-injection chain,
+the Blue ML detector (scikit-learn + SHAP), the Docker lab scenarios (ARP spoof, SSH→sudo→cron
+privesc), the GRC policy-hierarchy / AI-model-register / SLA-audit generators, and the AI-components
+doc (PRs #12–#19).
 Two previously-STRETCH items (concept drift `B-EVAL-04`, closed-loop evasion `I-ADV-01`) are now DONE.
 
 Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (GRC compliance/RAG) ·
@@ -81,10 +86,10 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 
 | ID | Requirement | Source | Owner | Evidence | Status |
 |---|---|---|---|---|---|
-| R-ARC-01 | Prioritise vectors after recon + GRC criticality (no blind spraying) | §4A | ZE | Planner code + report | WIP |
+| R-ARC-01 | Prioritise vectors after recon + GRC criticality (no blind spraying) | §4A | ZE | Planner code + report | DONE |
 | R-ARC-02 | Track state, tokens, failed attempts across chain links | §4A | ZE | Agent state model | DONE |
 | R-ARC-03 | Context-aware payloads (HTML body / attr / JS / SQL / URL) | §4A | ZE | Reflection-context classifier + tests | DONE |
-| R-ARC-04 | Target interface: raw HTTP + headless browser (+ proxy) | §4B | ZE | `red/tools/` | WIP |
+| R-ARC-04 | Target interface: raw HTTP + headless browser (+ proxy) | §4B | ZE | `red/tools/` | DONE |
 | R-ARC-05 | Mobile/API traffic & conversational LLM endpoints | §4B | ZE | Adapters | WIP |
 | R-VER-01 | Programmatic proof: XSS via browser callback | §4C | ZE (HS review) | Oracle unit test | DONE |
 | R-VER-02 | Blind SQLi via boolean/time inference | §4C | ZE | Oracle unit test | DONE |
@@ -96,7 +101,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-INT-02 | Tag all traffic with `X-Exercise-Run-ID` | §4D | ZE | Transport middleware test | DONE |
 | R-INT-03 | Export findings as JSON **and SARIF 2.1.0** with all required fields | §4D, §5 | ZE | Schema-validated output | DONE |
 | R-INT-04 | Chained finding represents the step sequence, not one flat record | §4D | ZE | `chain[]` in schema + SARIF codeFlows | DONE |
-| R-INT-05 | Push findings to Blue and GRC endpoints live | §7B | ZE / KE | Demo | WIP |
+| R-INT-05 | Push findings to Blue and GRC endpoints live | §7B | ZE / KE | Demo | DONE |
 
 ### Guardrails (§6)
 
@@ -110,19 +115,19 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | ID | Requirement | Owner | Evidence | Status |
 |---|---|---|---|---|
 | R-DEL-01 | Report PDF 8–10 pp: title, CNC 418, names/IDs | ZE | `reports/cnc418.pdf` | WIP |
-| R-DEL-02 | Report: architecture incl. Red–Blue–GRC workflow | ZE | Report §2 | WIP |
-| R-DEL-03 | Report: tools, models, frameworks, targets | ZE | Report | WIP |
-| R-DEL-04 | Report: answers to all §4 questions + chain design | ZE | Report | WIP |
+| R-DEL-02 | Report: architecture incl. Red–Blue–GRC workflow | ZE | Report §2 | DONE |
+| R-DEL-03 | Report: tools, models, frameworks, targets | ZE | Report | DONE |
+| R-DEL-04 | Report: answers to all §4 questions + chain design | ZE | Report | DONE |
 | R-DEL-05 | Report: screenshots — CLI/UI, proxy traffic, verification, JSON/SARIF incl. one full chain | ZE | Report | WIP |
-| R-DEL-06 | Report: deployment guide, `.env`, API examples | ZE | Report | WIP |
-| R-DEL-07 | Report: division of work | ZE | Report | WIP |
+| R-DEL-06 | Report: deployment guide, `.env`, API examples | ZE | Report | DONE |
+| R-DEL-07 | Report: division of work | ZE | Report | DONE |
 | R-DEL-08 | Video 3–5 min: init, isolated env, architecture, GRC context ingested | ZE | Video | TODO |
 | R-DEL-09 | Video: agent reasoning, payload adaptation, chain across ≥ 2 domains | ZE | Video | TODO |
 | R-DEL-10 | Video: anti-hallucination verification + allowlist enforcement | ZE | Video | TODO |
 | R-DEL-11 | Video: live JSON/SARIF export to Blue and GRC | ZE | Video | TODO |
 | R-DEL-12 | Repo: modular commented code enforcing allowlist | ZE | GitHub | DONE |
-| R-DEL-13 | Repo: Dockerfile/compose, prompt templates, payload dictionaries, mock peer JSON | ZE | GitHub | WIP |
-| R-DEL-14 | Repo: README — prereqs, architecture diagram, install, API docs | ZE | GitHub | WIP |
+| R-DEL-13 | Repo: Dockerfile/compose, prompt templates, payload dictionaries, mock peer JSON | ZE | GitHub | DONE |
+| R-DEL-14 | Repo: README — prereqs, architecture diagram, install, API docs | ZE | GitHub | DONE |
 | R-DEL-15 | Presentation 5–7 min + live run vs benchmark + oral defense | ALL | Rehearsal | TODO |
 
 ## 2. CNC 411 — AI Blue Team (Project B)
@@ -136,7 +141,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 |---|---|---|---|---|---|
 | B-TEL-01 | Collect & normalise perimeter logs: Fortinet | §2.1; rubric 30% | HS (KE lab) | FortiGate-format parser + tests | DONE |
 | B-TEL-02 | Collect & normalise perimeter logs: Cisco (ASA/IOS) | §2.1 | HS | Cisco-format parser + tests | DONE |
-| B-TEL-03 | Open-source firewall/IDS (nftables / Suricata) | §2.1 | HS / KE | Suricata EVE parser | WIP |
+| B-TEL-03 | Open-source firewall/IDS (nftables / Suricata) | §2.1 | HS / KE | Suricata EVE parser | DONE |
 | B-TEL-04 | Windows / Active Directory telemetry | §2.1 | HS | Samba AD Kerberos logs + Windows EVTX parser | DONE |
 | B-TEL-05 | Linux telemetry (auth, syslog, auditd) | §2.1 | HS | Parser + tests | DONE |
 | B-TEL-06 | Unified log schema | §4A | HS | `integration/schemas/telemetry_event` | DONE |
@@ -144,7 +149,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | B-DET-02 | Automated alert contextualisation | §2.2 | HS | LLM triage output | WIP |
 | B-SOAR-01 | Vendor-neutral playbooks (one decision → many vendors) | §2.3, §4C | KE / HS | Adapter interface + FortiGate & Cisco adapters | DONE |
 | B-SOAR-02 | Auto-containment for low-impact actions without human | §2.3 | KE | Playbook test | DONE |
-| B-SIM-01 | ≥ 3 distinct multi-stage attacks: network, Windows/AD, Linux | §2.4; rubric 15% | HS / KE | `blue/attacks/` scripts + demo | WIP |
+| B-SIM-01 | ≥ 3 distinct multi-stage attacks: network, Windows/AD, Linux | §2.4; rubric 15% | HS / KE | `blue/attacks/` scripts + demo | DONE |
 
 ### Explainability & evaluation (§3) — mandatory
 
@@ -162,17 +167,17 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 
 | ID | Requirement | Source | Owner | Evidence | Status |
 |---|---|---|---|---|---|
-| B-ARC-01 | High-signal artifacts chosen (Event IDs 4769/4625/4624, auditd, auth.log, DNS) | §4A | HS | Report | WIP |
-| B-ARC-02 | Endpoint performance & stealthy persistence/priv-esc coverage | §4A | HS | Report | WIP |
-| B-ARC-03 | ML vs deterministic rules split, justified | §4B | HS | Hybrid engine + report | WIP |
+| B-ARC-01 | High-signal artifacts chosen (Event IDs 4769/4625/4624, auditd, auth.log, DNS) | §4A | HS | Report | DONE |
+| B-ARC-02 | Endpoint performance & stealthy persistence/priv-esc coverage | §4A | HS | Report | DONE |
+| B-ARC-03 | ML vs deterministic rules split, justified | §4B | HS | Hybrid engine + report | DONE |
 | B-ARC-04 | Dataset curation: balanced benign vs malicious | §4B | HS | Generator + stats | DONE |
 | B-ARC-05 | LLM/RAG triage mapping alerts to MITRE ATT&CK | §4B | HS | Triage output | WIP |
 | B-ARC-06 | FP / self-DoS thresholds (precision, recall, FPR) | §4B | HS | Config + report | DONE |
 | B-ARC-07 | OS-specific containment (Windows/AD vs Linux) | §4C | KE | Adapters | DONE |
 | B-ARC-08 | Human-in-the-loop approval for high-impact actions on high-criticality assets, explanation shown at approval | §4C | KE | Approval UI/API | DONE |
-| B-ARC-09 | Simulate T1558.003, T1110.003, T1053/T1548, T1557.002, T1071.004; evasion resilience | §4D | HS / KE | Attack scripts | WIP |
-| B-INT-01 | Ingest GRC asset criticality to weight severity | §4D, §5 | HS | Client + test | WIP |
-| B-INT-02 | Correlate `X-Exercise-Run-ID` traffic; validate virtual patches vs Red PoCs incl. chains | §4D | HS / ZE | Correlation test | WIP |
+| B-ARC-09 | Simulate T1558.003, T1110.003, T1053/T1548, T1557.002, T1071.004; evasion resilience | §4D | HS / KE | Attack scripts | DONE |
+| B-INT-01 | Ingest GRC asset criticality to weight severity | §4D, §5 | HS | Client + test | DONE |
+| B-INT-02 | Correlate `X-Exercise-Run-ID` traffic; validate virtual patches vs Red PoCs incl. chains | §4D | HS / ZE | Correlation test | DONE |
 | B-INT-03 | Export incidents to GRC (incident_id, exercise_run_id, target_asset, mitre_technique_id, mttd_sec, mttc_sec, mttr_sec, containment_action, residual_status) | §4D, §5 | KE | `POST /api/v1/incidents` | DONE |
 
 ### Guardrails (§6)
@@ -188,17 +193,17 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | ID | Requirement | Owner | Evidence | Status |
 |---|---|---|---|---|
 | B-DEL-01 | Report 8–10 pp: title, CNC 411, names/IDs, architecture incl. integration | HS | `reports/cnc411.pdf` | WIP |
-| B-DEL-02 | Report: appliances/VMs, SIEM/log engines, ML frameworks, SOAR tools | HS | Report | WIP |
-| B-DEL-03 | Report: §4 answers + XAI + confusion-matrix results | HS | Report | WIP |
+| B-DEL-02 | Report: appliances/VMs, SIEM/log engines, ML frameworks, SOAR tools | HS | Report | DONE |
+| B-DEL-03 | Report: §4 answers + XAI + confusion-matrix results | HS | Report | DONE |
 | B-DEL-04 | Report: screenshots — alerts, explained incident reports, containment logs, JSON payloads, before/after telemetry | HS | Report | WIP |
-| B-DEL-05 | Report: deployment guide, `.env`, API examples, division of work | HS | Report | WIP |
+| B-DEL-05 | Report: deployment guide, `.env`, API examples, division of work | HS | Report | DONE |
 | B-DEL-06 | Video: topology + ingested GRC profiles | HS | Video | TODO |
 | B-DEL-07 | Video: 3 attacks, real-time ingestion, ML detection, LLM triage, explanation per detection | HS | Video | TODO |
 | B-DEL-08 | Video: SOAR containment (FW block via API, AD account disable, host isolation) + FP/HITL checks | HS | Video | TODO |
 | B-DEL-09 | Video: export MTTD/MTTC/MTTR + containment status to GRC | HS | Video | TODO |
-| B-DEL-10 | Repo: parsers, ML train/infer + confusion-matrix eval, LLM triage, SOAR connectors | HS | GitHub | WIP |
-| B-DEL-11 | Repo: compose, sample datasets, attack-sim scripts, mock peer JSON | HS | GitHub | WIP |
-| B-DEL-12 | Repo: README — prereqs, diagram, install, API docs | HS | GitHub | WIP |
+| B-DEL-10 | Repo: parsers, ML train/infer + confusion-matrix eval, LLM triage, SOAR connectors | HS | GitHub | DONE |
+| B-DEL-11 | Repo: compose, sample datasets, attack-sim scripts, mock peer JSON | HS | GitHub | DONE |
+| B-DEL-12 | Repo: README — prereqs, diagram, install, API docs | HS | GitHub | DONE |
 
 ## 3. CNC 419 — AI GRC & Resilience Platform (Project C)
 
@@ -221,8 +226,8 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | G-MAP-04 | Rationale + evidence per mapping; not keyword/text similarity alone | §3 | RS (ZE review) | LLM judge + cited clauses | DONE |
 | G-MAP-05 | Gap detection (satisfies A, not fully B) | §3 | RS | Gap report | DONE |
 | G-MAP-06 | Map newly uploaded / unseen documents | §3 | RS | Demo | DONE |
-| G-MAP-07 | Traceability requirement → control → policy → evidence → risk | §3 | RS / RM | Trace view | WIP |
-| G-MAP-08 | Graded challenge: upload new doc → extract, map, gaps, conflicts, explainable report | §3 | RS | Demo + report | WIP |
+| G-MAP-07 | Traceability requirement → control → policy → evidence → risk | §3 | RS / RM | Trace view | DONE |
+| G-MAP-08 | Graded challenge: upload new doc → extract, map, gaps, conflicts, explainable report | §3 | RS | Demo + report | DONE |
 | G-MAP-09 | Conflicting obligations (e.g. GDPR vs PDPL) flagged explicitly to a human | §3 stretch | RS | Conflict flag in UI | DONE |
 
 ### Pillar II — Risk assessment & threat modelling
@@ -238,7 +243,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 
 | ID | Requirement | Source | Owner | Evidence | Status |
 |---|---|---|---|---|---|
-| G-TRT-01 | Mitigate / Transfer / Avoid / Accept supported | P-III | RM | Data model + UI | WIP |
+| G-TRT-01 | Mitigate / Transfer / Avoid / Accept supported | P-III | RM | Data model + UI | DONE |
 | G-TRT-02 | Budget-capped highest-ROI safeguard selection (optimisation) | P-III; rubric 20% | RM | ILP/knapsack solver + test | DONE |
 | G-TRT-03 | Risk acceptance / policy exception requires human Risk Owner/CISO sign-off | P-III | RM | Sign-off workflow + audit | DONE |
 
@@ -268,36 +273,36 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | ID | Requirement | Owner | Evidence | Status |
 |---|---|---|---|---|
 | G-DEL-01 | Report 8–10 pp: title, CNC 419, names/IDs, architecture incl. integration | RS | `reports/cnc419.pdf` | WIP |
-| G-DEL-02 | Report: stack, vector DB/RAG, models, supported standards | RS | Report | WIP |
-| G-DEL-03 | Report: Pillars I–IV decisions, mapping engine, ISRM math, optimiser, BIA, HITL | RS / RM | Report | WIP |
+| G-DEL-02 | Report: stack, vector DB/RAG, models, supported standards | RS | Report | DONE |
+| G-DEL-03 | Report: Pillars I–IV decisions, mapping engine, ISRM math, optimiser, BIA, HITL | RS / RM | Report | DONE |
 | G-DEL-04 | Report: screenshots — upload, risk-register update, optimisation, JSON payloads, AAR/breach drafts, ≥ 1 flagged conflict | RS / RM | Report | WIP |
-| G-DEL-05 | Report: deployment guide, `.env`, API docs, division of work | RS | Report | WIP |
+| G-DEL-05 | Report: deployment guide, `.env`, API docs, division of work | RS | Report | DONE |
 | G-DEL-06 | Video: architecture, pre-loaded standards, published asset profiles | RS | Video | TODO |
 | G-DEL-07 | Video: unseen doc upload → mapping; ISRM engine; budget optimiser | RS | Video | TODO |
 | G-DEL-08 | Video: BIA validation (both constraints) + CISO sign-off | RM | Video | TODO |
 | G-DEL-09 | Video: Red/Blue events → live risk recalculation + AAR | RM | Video | TODO |
 | G-DEL-10 | Repo: frontend, backend, RAG pipelines, REST handlers | RS | GitHub | DONE |
 | G-DEL-11 | Repo: compose, sample regulatory docs, pre-loaded standards, mock Red/Blue JSON | RS | GitHub | DONE |
-| G-DEL-12 | Repo: README — prereqs, diagram, install, API docs | RS | GitHub | WIP |
+| G-DEL-12 | Repo: README — prereqs, diagram, install, API docs | RS | GitHub | DONE |
 
 ## 4. Integrated Bonus (optional, extra credit)
 
 | ID | Requirement | Source | Owner | Evidence | Status |
 |---|---|---|---|---|---|
-| I-CTX-01 | One synthetic enterprise (NileCart): assets, services, identities, roles, dependencies, tiers, recovery reqs | §3A | KE / RM | `integration/seed/nilecart.yaml` | WIP |
+| I-CTX-01 | One synthetic enterprise (NileCart): assets, services, identities, roles, dependencies, tiers, recovery reqs | §3A | KE / RM | `integration/seed/nilecart.yaml` | DONE |
 | I-CTX-02 | Red and Blue use the same asset identities from GRC | §3A | KE | Contract tests | DONE |
 | I-FLOW-01 | GRC → Red/Blue → GRC flow with meaningful downstream behaviour | §3B; 25% | KE | End-to-end test | DONE |
 | I-DATA-01 | Documented identifiers, timestamps, severity semantics, status transitions, ownership | §3C | KE | `integration/CONTRACTS.md` | DONE |
 | I-DATA-02 | Handle duplicate / delayed / missing / malformed / out-of-order events | §3C; 20% | KE | Idempotency + validation tests | DONE |
 | I-DATA-03 | Validated exchange; consumer can explain source & meaning of data | §3C | KE | `provenance` field in envelope | DONE |
-| I-OPS-01 | Trace risk/incident back to finding, telemetry, action, evidence | §3D | KE / RM | Trace view | WIP |
+| I-OPS-01 | Trace risk/incident back to finding, telemetry, action, evidence | §3D | KE / RM | Trace view | DONE |
 | I-OPS-02 | AI conclusion vs verified observation vs human-approved decision visibly distinct | §3D | ALL | `assurance` field in envelope + UI badges | DONE |
 | I-FAIL-01 | Safe under service interruption, API failure, stale assets, duplicates, bad timestamps, partial availability | §4; 15% | KE | Failure-injection suite | DONE |
 | I-ADV-01 | Closed-loop round: Red evades Blue, Blue detects/contains, GRC updates live | §4 | ZE / HS | Demo | DONE |
-| I-AI-01 | Explain model selection, prompts, context sources, evaluation, failure modes | §5 | ALL | `docs/ai-components.md` | TODO |
+| I-AI-01 | Explain model selection, prompts, context sources, evaluation, failure modes | §5 | ALL | `docs/ai-components.md` | DONE |
 | I-DEMO-01 | One continuous 5-step Purple scenario (GRC → Red → Blue → GRC → trace) | §7 | ALL | Demo script + recording | WIP |
 | I-EVD-01 | Integrated architecture & data-flow diagram | §9 | KE | `docs/architecture.md` | DONE |
 | I-EVD-02 | API contracts, example requests/responses, identifiers, event lifecycle | §9 | KE | `integration/` | DONE |
-| I-EVD-03 | Reproducible E2E scenario with timestamps & correlated records | §9 | KE | Exported run bundle | WIP |
+| I-EVD-03 | Reproducible E2E scenario with timestamps & correlated records | §9 | KE | Exported run bundle | DONE |
 | I-EVD-04 | Evidence of failure testing incl. ≥ 1 integration failure/adversarial variation | §9 | KE | Test report | DONE |
-| I-EVD-05 | Record of human approvals and AI-generated vs verified outputs | §9 | KE | Audit export | WIP |
+| I-EVD-05 | Record of human approvals and AI-generated vs verified outputs | §9 | KE | Audit export | DONE |

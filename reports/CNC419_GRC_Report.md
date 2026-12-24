@@ -30,6 +30,14 @@ and generates after-action reviews — with every AI output traceable to evidenc
 Pre-loaded frameworks: ISO/IEC 27001, ISO/IEC 42001, PCI-DSS, GDPR, NIST SP 800 family, and Egypt's
 PDPL (Law 151/2020).
 
+The three capabilities the proposal singles out are all demonstrated end-to-end. **Unseen
+regulation:** an uploaded document the platform has never seen is split into requirement units,
+concept-tagged and made retrievable immediately, then mapped against the pre-loaded frameworks.
+**Conflict handling:** where two obligations cannot both be satisfied, the platform surfaces the
+tension for a human decision instead of silently resolving it. **Risk dynamics:** the register is
+never static — it recomputes from the live stream of verified Red findings and Blue containments, so
+leadership sees today's posture, not last quarter's spreadsheet.
+
 ## 2. Architecture
 
 Modules (`grc/app/`): `main.py` (API) · `triad_grc/rag.py` (ingestion/retrieval) ·
@@ -79,12 +87,33 @@ retained for a mandated minimum.
   comparable 0–25 scale; the analyst selects the methodology.
 - **AI-assisted threat modeling.** `threat_model.py` performs STRIDE classification and detects
   Single Points of Failure from the asset dependency graph (e.g. the shared database many services
-  depend on).
+  depend on). Worked example: the NileCart payment service is classified for Spoofing (stolen
+  session), Tampering (price/quantity manipulation) and Information Disclosure (BOLA on orders); the
+  dependency graph then flags the single Postgres instance as a SPOF because the web, payment and
+  admin services all depend on it, so its loss exceeds several assets' MTD at once.
 - **Dynamic inherent & residual risk.** A **verified** Red finding raises likelihood (more for a
   multi-step chain); a Blue containment/patch lowers residual risk. Scores are recomputed, never
   hand-edited, and every change records a human-readable driver.
 
 `[SCREENSHOT: the risk register updating live as a finding then a containment arrive]`
+
+Worked example on a tier-1 asset: inherent risk starts at likelihood 2 × impact 5 = 10 (High). A
+verified multi-step Red finding raises likelihood to 4 (the chain length increases the uplift),
+moving the score to 20 (Critical). A recorded Blue containment with 0.5 effectiveness lowers the
+residual to roughly 10, and the register records the driver for each change — no score is edited by
+hand.
+
+### 5.1 AI governance register (ISO 42001, Pillar I)
+
+`governance.default_ai_model_register` governs the platform's **own** AI components, not only the
+enterprise's. Each entry records purpose, data classification, the autonomy boundary, the human-
+oversight mechanism, an ISO 42001 risk tier and the model's residual risks:
+
+| Model | Purpose | Autonomy boundary | Oversight | Tier |
+|---|---|---|---|---|
+| Red planner | Plan attack vectors | May not declare an exploit succeeded without a deterministic oracle; allow-listed targets only | Human reviews findings | high |
+| Blue ML | Anomaly / classification | May not auto-contain a tier-1/2 asset without approval | HITL gate; explanation per alert | high |
+| GRC mapping | Cross-framework retrieval | May not commit a mapping as authoritative without review | Analyst confirms; evidence cited | limited |
 
 ## 6. Pillar III — Budget-constrained treatment optimizer
 
@@ -93,6 +122,11 @@ retained for a mandated minimum.
 treat are surfaced as **Accept**, which requires a named Risk Owner / CISO sign-off.
 
 `[SCREENSHOT: optimiser output — chosen safeguards, total cost vs budget, accepted risks]`
+
+Worked example: given five candidate safeguards with costs and expected risk reductions and a fixed
+budget, the 0/1 knapsack selects the subset maximising total reduction. Safeguards left unfunded are
+returned as **Accept** decisions, each requiring a named risk owner's sign-off, so nothing is
+silently dropped.
 
 ## 7. Pillar IV — BIA, contingency & post-incident governance
 
@@ -117,7 +151,23 @@ API validates every payload against the shared schemas and is idempotent on `eve
 criticality flows to Red and Blue; verified findings and incidents flow back and drive the live risk
 recalculation shown in Pillar II.
 
+Every inbound event is written to a shared **event store** that is validated, ordered and carries
+provenance (which subsystem produced it, under which `exercise_run_id`), so the full GRC → Red → Blue
+→ GRC loop is auditable after the fact and replayable in the defense. Idempotency on `event_id` means
+a retried webhook never double-counts a finding, and a malformed payload is rejected at the boundary
+rather than corrupting the register. The same `exercise_run_id` threads a Red finding, the Blue alert
+it raised and the GRC risk change, which is what lets the dashboard tell one coherent story.
+
 `[SCREENSHOT: the API serving a profile and accepting/deduplicating a finding]`
+
+### 8.1 Operations dashboard & KPI export
+
+`GET /dashboard` renders a live board from the read endpoints (`/risk/register`, `/mappings`,
+`/conflicts`, `/spofs`): the current risk posture per asset, the open framework conflicts, the single
+points of failure, and the incident KPIs (MTTD/MTTC/MTTR) exported from Blue. Because it is built
+from the same recomputed state, it updates as findings and containments arrive rather than showing a
+hand-maintained snapshot — the "dynamic risk" the rubric asks leadership to be able to see at a glance.
+`[SCREENSHOT: the /dashboard view with a Critical risk and an open conflict.]`
 
 ## 9. Guardrails (Section 5)
 
@@ -131,6 +181,16 @@ decision carries material impact (the `assurance` field: ai_generated / verified
 inequality in both directions, the knapsack's optimality and sign-off surfacing, the AAR, SPOF
 detection, cross-framework retrieval and mapping, the GDPR/PDPL conflict, gap detection, and ingesting
 an unseen document. `[SCREENSHOT: pytest run.]`
+
+### 10.1 Limitations & threats to validity
+
+- The control catalogue uses public standards and paraphrased excerpts of licensed ones (ISO/PCI), so
+  the mappings demonstrate the method on representative text, not the full certified clause wording.
+- Relationship classification uses concept tags curated for this catalogue; an unseen framework with
+  unfamiliar vocabulary may map with lower confidence and is surfaced for analyst review rather than
+  auto-accepted.
+- All asset registers, financials, SLAs and incidents are synthetic; the risk scores are illustrative
+  of the method, not a real NileCart risk posture.
 
 ## 11. Deployment & User Guide
 ```bash
