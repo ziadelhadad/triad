@@ -1,0 +1,15 @@
+{
+  "name": "TRIAD — Breach-notification alert (glue)",
+  "nodes": [
+    {"parameters": {"httpMethod": "POST", "path": "triad/breach"}, "name": "Webhook: incident+AAR", "type": "n8n-nodes-base.webhook", "typeVersion": 1, "position": [240, 300], "webhookId": "triad-breach"},
+    {"parameters": {"conditions": {"string": [{"value1": "={{$json[\"notification_deadlines\"][\"GDPR\"]}}", "operation": "isNotEmpty"}]}}, "name": "Has 72h deadline?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 300]},
+    {"parameters": {"subject": "=TRIAD breach clock: notify by {{$json[\"notification_deadlines\"][\"GDPR\"]}}", "text": "=Incident {{$json[\"incident_id\"]}} on {{$json[\"asset_id\"]}} may require GDPR/PDPL notification within 72h."}, "name": "Alert DPO", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [680, 300]}
+  ],
+  "connections": {
+    "Webhook: incident+AAR": {"main": [[{"node": "Has 72h deadline?", "type": "main", "index": 0}]]},
+    "Has 72h deadline?": {"main": [[{"node": "Alert DPO", "type": "main", "index": 0}]]}
+  },
+  "active": false,
+  "settings": {},
+  "_note": "Glue only: alerting on the AAR deadline computed by grc/app/triad_grc/aar.py."
+}

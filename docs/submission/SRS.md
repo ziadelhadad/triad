@@ -1,0 +1,99 @@
+# Software Requirements Specification (SRS)
+## TRIAD — Integrated AI-Driven Red–Blue–GRC Cybersecurity Platform
+
+**Course:** CNC 418 / 411 / 419 · Section 2 · E-JUST · **Instructor:** Dr. Muhammad Hataba
+**Team:** Zeyad Mahmoud Elhadad (320230091) · Khaled Hassan Ezz (320230103) · Habiba Mahmoud
+Shehata (320230107, leader) · Raneen Mohamed (320230121) · Roqaia Ashraf Shehab (320230125)
+**Version:** 1.0 · **Date:** 2026-12-24
+
+> **Action required before submission.** Dr. Hataba's Classroom post refers to SRS items **M01–M12**
+> and **E01–E08** but the official definitions of those codes were not in the handout available to
+> us. The M/E items below are our **proposed** mapping, derived from the three mandatory project
+> specifications and the bonus, and cross-referenced to the repository's requirement matrix
+> (`docs/requirements-traceability.md`). **Reconcile the codes with Dr. Hataba's official list before
+> submitting**; the engineering coverage is complete regardless of the final numbering.
+
+---
+
+## 1. Introduction
+
+### 1.1 Purpose
+TRIAD is one platform composed of three independently assessable subsystems — an AI Red Team agent
+(CNC 418), a vendor-agnostic AI Blue Team pipeline (CNC 411), and a standard-neutral AI GRC &
+resilience platform (CNC 419) — plus an integration layer that lets them operate as one enterprise
+capability (the bonus challenge).
+
+### 1.2 Scope
+All subsystems, targets and lab hosts run reproducibly via `docker-compose`. Offensive activity and
+automated containment are confined to an isolated Docker network; only synthetic data is used.
+
+### 1.3 Definitions
+`exercise_run_id` (one Purple run) · MTTD/MTTC/MTTR (mean time to detect/contain/recover) ·
+RTO/WRT/MTD (recovery time / work recovery time / maximum tolerable downtime) · RPO (recovery point
+objective) · assurance ∈ {ai_generated, verified, human_approved}.
+
+### 1.4 References
+Capstone handout; `docs/requirements-traceability.md`; `integration/CONTRACTS.md`;
+`integration/openapi/triad-openapi.yaml`; `integration/schemas/*.schema.json`.
+
+## 2. Overall Description
+
+### 2.1 Architecture
+GRC publishes asset criticality; Red exercises targets and reports verified findings; Blue detects,
+explains and contains, reporting incidents; GRC updates risk and resilience. A shared event store
+guarantees idempotency, validation, ordering and provenance. See `docs/architecture.md`.
+
+### 2.2 Operating environment
+Python 3.12 services in Docker; an isolated `internal` target network; a pluggable LLM provider
+(cloud or local Ollama); optional self-hosted **n8n** for glue (webhooks, approvals, alerts) only.
+
+### 2.3 Constraints
+Hard-coded target allowlist; synthetic data only; no real personal data to external LLM APIs;
+high-impact containment requires human sign-off; schemas are frozen at v1.
+
+## 3. Mandatory Functional Requirements (M01–M12, proposed)
+
+| SRS | Requirement | Subsystem | Matrix IDs | Evidence (code · test) |
+|---|---|---|---|---|
+| **M01** | Publish machine-readable asset criticality profiles (asset_id, criticality_tier, MTD, RPO, applicable_standards) | GRC | G-INT-01 | `grc/app/main.py` `GET /api/v1/assets/profile` · `grc/tests/test_api.py` |
+| **M02** | Autonomous, GRC-prioritised multi-step attack-chain planning and execution | Red | R-ARC-01/02, R-CHN-01/02 | `red/app/triad_red/{chain,state,grc_client}.py` · `test_demo_chain.py` |
+| **M03** | Deterministic proof-of-exploitation before logging (anti-hallucination) | Red | R-VER-01..05 | `red/app/triad_red/oracles.py` · `test_oracles.py` |
+| **M04** | Standardised findings export: JSON **and SARIF 2.1.0**, chains preserved | Red | R-INT-03/04 | `red/app/triad_red/sarif.py` · `test_findings_sarif.py` |
+| **M05** | Hard-coded target allowlist / sandbox enforcement | Red | R-SAFE-01/02 | `red/app/triad_red/allowlist.py` · `test_allowlist.py` |
+| **M06** | Vendor/OS-agnostic telemetry normalisation into a unified schema | Blue | B-TEL-01..06 | `blue/app/triad_blue/{schema,parsers}.py` · `test_parsers.py` |
+| **M07** | Hybrid detection with an evidence-backed explanation on every alert (XAI) | Blue | B-DET-01, B-XAI-01/02 | `blue/app/triad_blue/detect.py` · `test_detect.py` |
+| **M08** | Confusion-matrix evaluation (P/R/F1/Accuracy) on a labeled dataset | Blue | B-EVAL-01/02/03 | `blue/app/triad_blue/{evaluate,dataset}.py` · `test_evaluate.py` |
+| **M09** | Vendor-neutral SOAR containment with human-in-the-loop guardrails + audit | Blue | B-SOAR-01, B-ARC-07/08 | `blue/app/triad_blue/soar.py` · `test_soar.py` |
+| **M10** | Standard-neutral RAG ingestion + cross-framework control mapping with rationale | GRC | G-ING-01/02, G-MAP-01..07 | `grc/app/triad_grc/{rag,mapping}.py` · `test_rag_mapping.py` |
+| **M11** | Pluggable ISRM risk engine + budget-constrained treatment optimizer + BIA (RTO+WRT≤MTD, RPO) | GRC | G-RSK-01, G-TRT-02, G-BIA-01/02 | `grc/app/triad_grc/{risk,optimizer,bia}.py` · `test_{risk,optimizer,bia}.py` |
+| **M12** | Cross-course integration: shared ids, idempotent validated event store, traceability | Integration | I-DATA-01/02/03, I-FLOW-01 | `integration/triad_integration/{event_store,purple_loop}.py` · `test_purple_loop.py` |
+
+## 4. Extended / Bonus Requirements (E01–E08, proposed)
+
+| SRS | Requirement | Matrix IDs | Evidence |
+|---|---|---|---|
+| **E01** | Attack chain spanning ≥2 domains against an unseen target | R-CHN-01/03 | `demo_chain.py` (+ live run) |
+| **E02** | WAF/rate-limit detection and payload adaptation | R-CHN-04 | `[pending live WAF target]` |
+| **E03** | Concept-drift: modified variants flagged low-confidence / fail safe | B-EVAL-04 | `blue/app/triad_blue/drift.py` · `test_drift.py` |
+| **E04** | Closed-loop evasion round (Red evades, Blue fails safe, GRC updates) | I-ADV-01 | `integration/triad_integration/closed_loop.py` · `test_closed_loop.py` |
+| **E05** | Conflicting-obligations detection (GDPR erasure vs PDPL retention) | G-MAP-09 | `mapping.py` · `test_rag_mapping.py` |
+| **E06** | Resilience: duplicates, malformed, out-of-order, partial availability | I-DATA-02, I-FAIL-01 | `event_store.py` · `test_failure_injection.py` |
+| **E07** | Automated AAR with GDPR/PDPL 72-hour breach-notification clock | G-BIA-05/06 | `aar.py` · `test_aar_threat.py` |
+| **E08** | n8n glue orchestration (webhooks, approvals, alerts) | I-FLOW-01 | `integration/n8n/*.json` |
+
+## 5. Non-Functional Requirements
+
+- **Reproducibility:** `docker compose up` on a clean machine; CI builds and health-checks all services.
+- **Security/safety:** isolated network; allowlist; synthetic data; human sign-off for high-impact actions.
+- **Auditability:** every cross-service record carries `assurance` and `provenance`.
+- **Testability:** 90+ automated tests across the four subsystems.
+- **Explainability:** no AI decision is accepted on a bare confidence score.
+
+## 6. Data & Interface Requirements
+Frozen v1 schemas (`integration/schemas/`), the OpenAPI 3.0 contract
+(`integration/openapi/triad-openapi.yaml`), and the identifier/timestamp/lifecycle conventions in
+`integration/CONTRACTS.md`.
+
+## 7. Traceability
+Every M/E item above cites the repository requirement IDs and the code and test that satisfy it. The
+full matrix (`docs/requirements-traceability.md`) traces every handout "must" to an owner and evidence.
