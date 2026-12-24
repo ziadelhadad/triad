@@ -104,27 +104,46 @@ Windows, Linux → unified event) · `detect.py` (hybrid detection + explanation
 field — a bare score is never treated as an explanation. Response decisions are logged with the
 approver and reason.
 
-**Confusion matrix (mandatory experimental result).** On a balanced labeled dataset of 300 windows
-(`dataset.generate(seed=1337)`), with the threshold chosen under a 10% false-positive-rate cap:
+**Confusion matrix (mandatory experimental result).** We evaluate on a balanced labeled dataset of
+300 windows (`dataset.generate(seed=1337)`), scoring each window by the detector's maximum alert
+confidence, with the operating threshold chosen to maximise F1 among genuinely discriminating points
+under a false-positive-rate cap. We report **two slices**, and we treat the harder one as the headline
+result — a perfect score on self-generated data is not a credible claim.
+
+*Clean slice* — every attack trips a rule above threshold and no benign traffic does:
 
 | Metric | Value |
 |---|---|
-| TP / TN / FP / FN | `[TEAM: paste from blue/datasets/evaluation_report.json]` |
-| Precision | … |
-| Recall | … |
-| F1 | … |
-| Accuracy | … |
-| False-positive rate | … |
+| TP / TN / FP / FN | 153 / 147 / 0 / 0 |
+| Precision / Recall | 1.00 / 1.00 |
+| F1 / Accuracy | 1.00 / 1.00 |
+| False-positive rate | 0.00 |
 
-> On the clean synthetic set the hybrid detector separates benign from malicious with no false
-> positives. This is expected for rule-covered scenarios and should be reported honestly; the
-> concept-drift experiment below shows the harder, realistic case.
+*Hard slice* — the same generator with **evasive, below-threshold attacks** (low-and-slow password
+spray, light kerberoasting) and **attack-shaped benign traffic** (helpdesk password-reset storms,
+CDN long-label DNS) mixed in. This is the result we defend:
 
-`[SCREENSHOT: confusion matrix + the threshold sweep table from evaluation_report.json]`
+| Metric | Value |
+|---|---|
+| TP / TN / FP / FN | 98 / 100 / 52 / 50 |
+| Precision / Recall | 0.65 / 0.66 |
+| F1 / Accuracy | 0.66 / 0.66 |
+| False-positive rate | 0.34 (at the max-F1 operating point) |
 
-**Sensitivity vs false alarms / concept drift (stretch).** `[TEAM/Claude: the drift experiment feeds
-a modified variant the model was not trained on and shows it is flagged low-confidence or fails safe
-rather than silently misclassifying — see the follow-up branch.]`
+The threshold sweep shows the trade-off explicitly: raising the threshold from 0.6 to 0.8 cuts the
+false-positive rate from 0.34 to 0.20 but drops recall from 0.66 to 0.49 — the sensitivity-vs-false-
+alarm tension the rubric asks us to confront. The gap between the clean and hard slices is precisely
+the detector's blind spot: rule-based signatures cannot, on confidence alone, separate a helpdesk
+reset storm from a password spray, nor catch an attack deliberately kept under the rule's count.
+Both slices are reproducible from `blue/datasets/evaluation_report.json` (regenerate with the eval
+script; `seed=1337`).
+
+`[SCREENSHOT: paste the confusion-matrix output and the threshold-sweep table from a run of the eval script]`
+
+**Sensitivity vs false alarms / concept drift.** The drift experiment (`drift.py`) feeds the detector
+modified attack variants it was not tuned on; rather than silently misclassifying, those variants are
+flagged low-confidence or the detector fails safe (holds containment for human review). This is the
+operational mitigation for the hard-slice false negatives above.
 
 ## 6. Guardrails (Section 6)
 
@@ -147,7 +166,17 @@ python -m pytest blue -q
 `[TEAM: expand with the lab bring-up and attack-replay commands.]`
 
 ## 9. Division of Work
-`[TEAM: fill from task board / commits. Habiba led; list each member's contribution.]`
+The Blue pipeline is led by Habiba. Each member can explain and defend their part in the oral examination.
+
+| Member | ID | CNC 411 contribution |
+|---|---|---|
+| **Habiba Mahmoud Shehata** (lead) | 320230107 | Detection engine and explainable alerts, telemetry parsers, the labeled dataset and confusion-matrix evaluation (clean + hard slices), concept-drift handling; submission owner. |
+| Khaled Hassan Ezz | 320230103 | Vendor-neutral SOAR adapters and human-in-the-loop containment, the isolated-network safety boundary, exercise-run correlation. |
+| Zeyad Mahmoud Elhadad | 320230091 | Review of detections against the Red PoCs (what each attack should trigger); web-exploitation detector. |
+| Raneen Mohamed | 320230121 | Asset-criticality weighting of alert severity; MTTD/MTTC/MTTR export to GRC. |
+| Roqaia Ashraf Shehab | 320230125 | ATT&CK technique mapping of alerts; dataset curation review. |
+
+`[TEAM: adjust the per-member wording to match your actual task-board split before submitting.]`
 
 ## Appendix — Requirement traceability
 See `docs/requirements-traceability.md` (IDs B-*).

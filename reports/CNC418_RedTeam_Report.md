@@ -163,8 +163,18 @@ Environment variables: `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `RED_TARGET_A
 
 ## 9. Division of Work
 
-`[TEAM: fill from the task board / commit history. Zeyad led this module; list each member's concrete
-contribution per the contract's "real contributions" rule.]`
+The same five-person team owns all three projects. For CNC 418 the Red agent is led by Zeyad, with
+the responsibilities below. Each member can explain and defend their part in the oral examination.
+
+| Member | ID | CNC 418 contribution |
+|---|---|---|
+| **Zeyad Mahmoud Elhadad** (lead) | 320230091 | Agent orchestration and chain executor, verification oracles, JSON/SARIF reporting, target allowlist and transport safety layer, the live NileCart attack chain. |
+| Khaled Hassan Ezz | 320230103 | Integration layer and exercise-run correlation; Docker targets and compose; second approver on the allowlist safety boundary. |
+| Habiba Mahmoud Shehata | 320230107 | Review of the XSS/SQLi verification oracles from the Blue perspective (what telemetry each attack leaves); submission owner. |
+| Raneen Mohamed | 320230121 | GRC asset-criticality feed consumed by the planner; mapping of findings to risk. |
+| Roqaia Ashraf Shehab | 320230125 | Payload/context dictionaries and the reflection-context classifier review; LLM-domain threat notes. |
+
+`[TEAM: adjust the per-member wording to match your actual task-board split before submitting.]`
 
 ## Appendix — Requirement traceability
 See `docs/requirements-traceability.md` (IDs R-*). Every Section-4 question and Section-3 requirement
