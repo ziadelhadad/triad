@@ -118,11 +118,12 @@
       ${kpi(verified,"Verified Red findings","oracle-proven","var(--accent-ink)")}
       ${kpi(state.incidents.length,"Blue incidents","detected + handled","var(--accent-ink)")}
       ${kpi(state.conflicts.length,"Framework conflicts", state.conflicts.length?"open":"", state.conflicts.length?"var(--medium)":"var(--low)")}
-      ${kpi(mttr?fmtDur(mttr):"—","Mean MTTR","detect → contain")}
+      ${kpi(mttr?fmtDur(mttr):"—","Mean MTTR","detect → resolve")}
     </div>`;
   }
   const kpi=(v,l,spark="",col="var(--muted)")=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div>${spark?`<div class="spark" style="color:${col}">${spark}</div>`:""}</div>`;
-  const avg=a=>a.length?a.reduce((s,x)=>s+(+x||0),0)/a.length:0;
+  const avg=a=>{const v=a.filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+(+x||0),0)/v.length:0;};
+  const durOrDash=s=>s==null?"—":fmtDur(s);
   const fmtDur=s=>s>=3600?(s/3600).toFixed(1)+"h":s>=60?(s/60).toFixed(0)+"m":Math.round(s)+"s";
 
   function riskChart(){
@@ -153,7 +154,7 @@
         <strong>${esc(i.incident_id||"incident")}</strong> · ${esc(i.mitre_technique_id||"")}
         <div class="tiny muted">asset ${esc(i.target_asset||"?")} · run ${esc(i.exercise_run_id||"?")} · ${esc(i.containment_action||"")}</div>
       </div>
-      <div class="tiny" style="text-align:right">MTTD ${fmtDur(i.mttd_sec||0)}<br>MTTR ${fmtDur(i.mttr_sec||0)}</div>
+      <div class="tiny" style="text-align:right">MTTD ${durOrDash(i.mttd_sec)}<br>MTTR ${durOrDash(i.mttr_sec)}</div>
     </div>`).join("");
   }
   function conflictList(){
