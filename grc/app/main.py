@@ -173,6 +173,12 @@ def list_incidents() -> list[dict]:
     return [i["payload"] for i in INCIDENTS.values()]
 
 
+@app.get("/api/v1/findings")
+def list_findings() -> list[dict]:
+    """Read-only list of Red findings received by GRC (for the operations dashboard Red view)."""
+    return [f["payload"] for f in FINDINGS.values()]
+
+
 @app.get("/api/v1/governance/policy-hierarchy")
 def policy_hierarchy(control_id: str = "A.9.4", framework: str = "ISO27001") -> list[dict]:
     """Pillar I (G-ING-03): generate the executive-mandate -> policy -> standard -> procedure tiers

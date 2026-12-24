@@ -21,10 +21,45 @@ import time
 import uuid
 from typing import Optional
 
+from pathlib import Path
+
 from fastapi import FastAPI, Header, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="NileCart (synthetic vulnerable target)", version="0.1.0")
+
+_STATIC = Path(__file__).resolve().parent / "static"
+if _STATIC.is_dir():
+    app.mount("/static", StaticFiles(directory=str(_STATIC)), name="static")
+
+# --- synthetic product catalogue (presentation only; adds no vulnerability) --
+PRODUCTS = [
+    {"id": "P-1", "name": "Nile Breeze Headphones", "price": 49.0, "category": "Audio",
+     "hue": 258, "rating": 4.6, "blurb": "Wireless over-ear headphones with 30-hour battery.",
+     "stock": 42},
+    {"id": "P-2", "name": "Pyramid Mechanical Keyboard", "price": 89.0, "category": "Desk",
+     "hue": 168, "rating": 4.8, "blurb": "Hot-swappable switches, aluminium frame, RGB.",
+     "stock": 18},
+    {"id": "P-3", "name": "Sphinx 4K Webcam", "price": 59.0, "category": "Video",
+     "hue": 28, "rating": 4.3, "blurb": "4K60 webcam with AI auto-framing and privacy shutter.",
+     "stock": 27},
+    {"id": "P-4", "name": "Oasis Smart Mug", "price": 24.0, "category": "Home",
+     "hue": 198, "rating": 4.1, "blurb": "Keeps your coffee at the perfect temperature all day.",
+     "stock": 60},
+    {"id": "P-5", "name": "Delta Laptop Stand", "price": 34.0, "category": "Desk",
+     "hue": 318, "rating": 4.7, "blurb": "Aerospace-aluminium stand, folds flat to 1.5 cm.",
+     "stock": 51},
+    {"id": "P-6", "name": "Cairo Noise-Cancel Earbuds", "price": 39.0, "category": "Audio",
+     "hue": 288, "rating": 4.4, "blurb": "Hybrid ANC earbuds with wireless charging case.",
+     "stock": 33},
+    {"id": "P-7", "name": "Luxor Desk Lamp", "price": 29.0, "category": "Home",
+     "hue": 44, "rating": 4.5, "blurb": "Full-spectrum LED lamp with wireless-charging base.",
+     "stock": 22},
+    {"id": "P-8", "name": "Nubia Portable SSD 1TB", "price": 99.0, "category": "Storage",
+     "hue": 148, "rating": 4.9, "blurb": "1050 MB/s pocket SSD, USB-C, shock-resistant.",
+     "stock": 15},
+]
 
 # --- synthetic state -------------------------------------------------------
 USERS = {"victim@nilecart.test": {"id": "1042", "pw": "hunter2", "sid": "VICTIM9f2"},
@@ -181,6 +216,26 @@ def internal_debug(request: Request,
     return JSONResponse({"error": "unauthorized"}, status_code=401)
 
 
+@app.get("/api/products")
+def list_products(request: Request) -> Response:
+    """Catalogue for the storefront UI (presentation data only)."""
+    _log(request, 200, "catalogue")
+    return JSONResponse({"products": PRODUCTS})
+
+
+@app.get("/api/reviews")
+def list_reviews(request: Request) -> Response:
+    """Return stored reviews. The storefront renders each body as raw HTML, so a stored-XSS payload
+    planted via POST /api/reviews executes in a visitor's browser (CWE-79) — the flaw is unchanged,
+    now visible in a real product page."""
+    _log(request, 200, "reviews_list")
+    return JSONResponse({"reviews": REVIEWS})
+
+
 @app.get("/", response_class=HTMLResponse)
-def index() -> str:
-    return "<h1>NileCart</h1><p>Synthetic exercise target. Do not expose.</p>"
+def index() -> HTMLResponse:
+    """Serve the NileCart storefront single-page app. Falls back to a stub if assets are absent."""
+    shell = _STATIC / "index.html"
+    if shell.is_file():
+        return HTMLResponse(shell.read_text(encoding="utf-8"))
+    return HTMLResponse("<h1>NileCart</h1><p>Synthetic exercise target. Do not expose.</p>")
