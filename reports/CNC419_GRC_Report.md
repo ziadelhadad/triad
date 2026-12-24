@@ -130,7 +130,18 @@ python -m pytest grc -q
 ```
 
 ## 12. Division of Work
-`[TEAM: fill from task board / commits. Roqaia and Raneen led; list each member's contribution.]`
+GRC is led jointly by Roqaia (compliance / mapping) and Raneen (risk / BIA). Each member can explain
+and defend their part in the oral examination.
+
+| Member | ID | CNC 419 contribution |
+|---|---|---|
+| **Roqaia Ashraf Shehab** (compliance lead) | 320230125 | RAG ingestion and the control catalogue, cross-framework mapping engine with rationale/evidence, gap and conflict detection (GDPR vs PDPL). |
+| **Raneen Mohamed** (risk lead) | 320230121 | Pluggable ISRM risk engine, budget-capped treatment optimizer, BIA validation (RTO+WRT≤MTD, RPO), automated AAR and breach-notification clock, the operations dashboard. |
+| Khaled Hassan Ezz | 320230103 | GRC API endpoints and the shared event store; asset-profile publication; integration contract tests. |
+| Habiba Mahmoud Shehata | 320230107 | Blue incident ingestion into live risk recalculation; submission owner. |
+| Zeyad Mahmoud Elhadad | 320230091 | Red finding ingestion into likelihood updates; review of the mapping engine's evidence rationale. |
+
+`[TEAM: adjust the per-member wording to match your actual task-board split before submitting.]`
 
 ## Appendix — Requirement traceability
 See `docs/requirements-traceability.md` (IDs G-*).

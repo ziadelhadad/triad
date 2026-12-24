@@ -54,15 +54,52 @@ def _malicious_window(rng: random.Random) -> list[Event]:
             for _ in range(rng.randint(12, 25))]
 
 
-def generate(n: int = 200, *, seed: int = 1337, malicious_ratio: float = 0.5
+def _evasive_window(rng: random.Random) -> list[Event]:
+    """A real attack kept deliberately UNDER the rule thresholds (low-and-slow). These are the
+    honest blind spots: the detector should miss some, so recall is not a fake 1.0."""
+    kind = rng.choice(["spray_slow", "kerberoast_light", "ssh_slow"])
+    src = f"10.50.66.{rng.randint(2, 50)}"
+    if kind == "spray_slow":  # 4 distinct users / 4 fails, just below the >=5 rule
+        return [_e(source_type="windows", category="auth", action="login_failure",
+                   outcome="failure", src_ip=src, user=f"user{i}") for i in range(4)]
+    if kind == "kerberoast_light":  # 4 TGS requests, below the >=5 burst rule
+        return [_e(source_type="windows", category="auth", action="kerberos_tgs", user="svc_sql",
+                   raw={"ServiceName": "MSSQLSvc", "TicketEncryptionType": "0x17"}) for _ in range(4)]
+    return [_e(source_type="linux", category="auth", action="login_failure", outcome="failure",
+               src_ip=src, user="root") for _ in range(rng.randint(3, 4))]
+
+
+def _noisy_benign_window(rng: random.Random) -> list[Event]:
+    """Benign activity that LOOKS malicious — the honest false-alarm sources, so precision is not
+    a fake 1.0: a helpdesk password-reset storm (spray-shaped) and CDN long-label DNS (tunnel-shaped)."""
+    import secrets
+    if rng.random() < 0.5:  # onboarding/helpdesk: many distinct users with failures (typo storm)
+        return [_e(source_type="windows", category="auth", action="login_failure", outcome="failure",
+                   src_ip="10.50.30.7", user=f"newhire{i}") for i in range(rng.randint(5, 8))]
+    return [_e(source_type="linux", category="dns", action="query", src_ip="10.50.30.11",
+               raw={"qname": secrets.token_urlsafe(20).replace("_", "a").replace("-", "b")
+                    + ".cdn.akamai.net"}) for _ in range(rng.randint(12, 20))]
+
+
+def generate(n: int = 200, *, seed: int = 1337, malicious_ratio: float = 0.5, hard: bool = False
              ) -> tuple[list[list[Event]], list[int]]:
+    """hard=True mixes in evasive attacks (label 1) and attack-shaped benign traffic (label 0)
+    so the evaluation produces realistic FP/FN instead of a trivially separable 1.0."""
     rng = random.Random(seed)
     windows, labels = [], []
     for _ in range(n):
         if rng.random() < malicious_ratio:
-            windows.append(_malicious_window(rng)); labels.append(1)
+            if hard and rng.random() < 0.35:
+                windows.append(_evasive_window(rng))
+            else:
+                windows.append(_malicious_window(rng))
+            labels.append(1)
         else:
-            windows.append(_benign_window(rng)); labels.append(0)
+            if hard and rng.random() < 0.35:
+                windows.append(_noisy_benign_window(rng))
+            else:
+                windows.append(_benign_window(rng))
+            labels.append(0)
     return windows, labels
 
 

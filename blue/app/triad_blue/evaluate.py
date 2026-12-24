@@ -66,7 +66,13 @@ def threshold_sweep(scores: list[float], labels: list[int],
 
 def best_threshold(scores: list[float], labels: list[int], *, max_fpr: float = 0.1) -> dict:
     """Pick the threshold with the best F1 among those keeping FPR under a cap, so we don't
-    buy recall with a self-DoS of false containments (B-ARC-06)."""
-    candidates = [row for row in threshold_sweep(scores, labels) if row["false_positive_rate"] <= max_fpr]
-    pool = candidates or threshold_sweep(scores, labels)
+    buy recall with a self-DoS of false containments (B-ARC-06). We never select a degenerate
+    detect-nothing point (F1 = 0) just to satisfy the cap: if the cap leaves only useless
+    thresholds, we relax it and report the real false-alarm rate instead of hiding it."""
+    sweep = threshold_sweep(scores, labels)
+    # A usable operating point must actually discriminate: catch some attacks (tp>0) AND leave
+    # some benign alone (tn>0). "Flag everything" (threshold 0) and "flag nothing" are both useless.
+    discriminating = [r for r in sweep if r["tp"] > 0 and r["tn"] > 0]
+    under_cap = [r for r in discriminating if r["false_positive_rate"] <= max_fpr]
+    pool = under_cap or discriminating or sweep
     return max(pool, key=lambda r: r["f1"])
