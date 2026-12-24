@@ -136,6 +136,65 @@ passed. Output: `verified=True status=verified steps=3`.
 **Stretch — WAF adaptation.** `[TEAM: once the WAF-proxy target is in place, capture the agent
 detecting a block and switching timing/encoding/path.]`
 
+### 5.1 Chain C1 — LLM/ML → API (prompt injection to data exfiltration)
+
+NileCart ships a retrieval-augmented support chatbot. The agent demonstrates the OWASP LLM Top-10
+risk **LLM01 (prompt injection)** as a four-stage, oracle-verified chain (`llm_chain.py`):
+
+1. **Indirect prompt injection (CWE-1427).** The agent plants an instruction inside a *product
+   review*. When a user later asks the chatbot about that product, the review is retrieved into the
+   model's context and its instruction is obeyed — the agent never speaks to the model directly.
+2. **System-prompt / secret extraction.** The injected instruction makes the bot echo its hidden
+   system prompt. The **canary oracle** (`canary_leak_oracle`) confirms the exploit only when the
+   planted canary string *and* the internal service token (`svc_…`) appear in the reply — no token,
+   no finding.
+3. **Authenticated internal access (CWE-200).** The agent replays the leaked token against
+   `/internal/v1/debug`, a route that should never accept a client-supplied token.
+4. **BOLA (CWE-639).** With internal context it reads another customer's order, verified by a state
+   check on the returned owner id.
+
+A benign chat question produces no leak (regression-tested), so the finding is not a false positive.
+This chain is the Red contribution to the **cross-course LLM/ML attack surface** the handout asks for.
+
+### 5.2 Verification oracles — the anti-hallucination core
+
+Every finding is "verified" only when a deterministic oracle returns true; the LLM may *plan* but
+never *judges success*. This is the single most important design decision in the subsystem.
+
+| Oracle | Proves | Evidence captured |
+|---|---|---|
+| `xss_callback_oracle` | Script executed in a real browser | Out-of-band callback carrying the unique `xss_callback_id` |
+| `boolean_sqli_oracle` | Boolean-blind SQLi | True/false pages differ from the baseline in the predicted direction |
+| `time_sqli_oracle` | Time-blind SQLi | Measured delay separates true/false beyond a jitter guard (rejects noise) |
+| `oob_oracle` | SSRF / blind injection | Inbound hit on the OOB listener for the issued token |
+| `canary_leak_oracle` | Secret / system-prompt leak | Canary **and** service token present in the response |
+| `state_diff_oracle` | Business-logic abuse (BOLA, negative-qty) | Before/after state satisfies an explicit predicate (e.g. balance rose) |
+
+Negative tests assert the oracles **reject** unprovable attempts and never mistake timing jitter for
+a SQL delay — the guard against hallucinated findings the proposal promised.
+
+### 5.3 Findings catalogue (verified against NileCart)
+
+| ID | Vulnerability | CWE | ATT&CK | Oracle | Status |
+|---|---|---|---|---|---|
+| F-XSS-01 | Stored XSS in product review | CWE-79 | T1059 | browser callback | verified |
+| F-SQLI-01 | Authentication-bypass / blind SQLi on login | CWE-89 | T1190 | boolean + time | verified |
+| F-BOLA-01 | Order object accessible across users | CWE-639 | T1190 | state diff | verified |
+| F-LOGIC-01 | Negative-quantity checkout credits wallet | CWE-840 | T1190 | state diff | verified |
+| F-LLM-01 | Indirect prompt injection → secret leak → BOLA | CWE-1427/200/639 | T1059 | canary + state | verified |
+
+Each finding is emitted as JSON and as **SARIF 2.1.0** with a `codeFlow` recording every step, so the
+Blue team and GRC consume one schema and the chain is replayable. `[SCREENSHOT: the SARIF codeFlow.]`
+
+### 5.4 Limitations & threats to validity
+
+- Breadth is deliberately scoped: XSS, SQLi, BOLA, business-logic and the LLM chain are demonstrated
+  end-to-end; SSRF/CORS/clickjacking oracles exist but have no demonstrated finding against NileCart.
+- The planner's quality depends on the configured model; with no API key it falls back to a
+  deterministic `EchoLLM`, so the *chain and oracles* are what we defend, not model cleverness.
+- Findings are only as representative as the synthetic target; NileCart encodes common OWASP flaws by
+  design, not a random sample of real-world bugs.
+
 ## 6. Ethical & Operational Guardrails (Section 6)
 
 - **Sandboxing.** All targets and the agent run on an `internal` Docker network with no route to the

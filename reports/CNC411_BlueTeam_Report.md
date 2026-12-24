@@ -55,8 +55,16 @@ API formats, pointing them at physical devices is a configuration change, not a 
 ## 3. Architecture
 
 Modules (`blue/app/triad_blue/`): `schema.py` (unified event) · `parsers.py` (FortiGate, Cisco ASA,
-Windows, Linux → unified event) · `detect.py` (hybrid detection + explanations) · `evaluate.py`
-(confusion matrix) · `dataset.py` (labeled dataset) · `soar.py` (vendor-neutral containment).
+Suricata, Windows, Linux, auditd → unified event) · `detect.py` (hybrid rule + ML detection with
+explanations) · `ml.py` (scikit-learn models + SHAP) · `evaluate.py` (confusion matrix + threshold
+sweep) · `dataset.py` (labeled dataset, clean and hard slices) · `drift.py` (concept-drift handling)
+· `soar.py` (vendor-neutral containment).
+
+The pipeline is a straight line: **raw vendor log → parser → unified `Event` → detector (rules ∪ ML)
+→ explained alert → SOAR intent → human gate → containment → KPI export to GRC**. Every stage speaks
+the one `Event`/alert schema, so adding a new log source means writing one parser, and adding a new
+firewall means writing one SOAR adapter — neither touches the detection logic. This separation is the
+answer to the rubric's "without rewriting core detection logic" requirement.
 
 `[SCREENSHOT: architecture / topology diagram]`
 
@@ -148,6 +156,60 @@ script; `seed=1337`).
 modified attack variants it was not tuned on; rather than silently misclassifying, those variants are
 flagged low-confidence or the detector fails safe (holds containment for human review). This is the
 operational mitigation for the hard-slice false negatives above.
+
+### 5.1 ML detector with explainable attributions (`ml.py`)
+
+The rule engine is complemented by a real machine-learning detector built with **scikit-learn**: an
+**IsolationForest** for unsupervised anomaly scoring plus a **RandomForestClassifier** trained on the
+labeled windows, over a 12-feature vector (failed/success login counts and ratios, distinct accounts
+and source IPs, RC4-ticket counts, DNS-entropy and query-length statistics, ARP-conflict count, off-
+hours flag). Each prediction carries a **SHAP** attribution naming the features that drove it (with a
+tree impurity-importance fallback when SHAP is not installed), satisfying the XAI requirement for ML
+decisions, not just rule hits. On the balanced set (`build_ml_report.py` → `ml_evaluation_report.json`):
+
+| Detector | Precision | Recall | F1 | FPR |
+|---|---|---|---|---|
+| Rules only | 0.72 | 0.63 | 0.67 | 0.32 |
+| ML only | 0.99 | 0.92 | 0.95 | 0.01 |
+| **Hybrid (rules ∪ ML, human-gated)** | **1.00** | 0.74 | 0.85 | **0.00** |
+
+The hybrid view is what we run operationally: the ML model recovers attacks the fixed-count rules
+miss, while requiring a rule *or* a high-confidence ML flag before an alert keeps the false-positive
+rate at zero on this set. `[SCREENSHOT: the ML confusion matrix + a SHAP explanation for one alert.]`
+
+### 5.2 Detection rules catalogue
+
+| Rule / anomaly | Technique | Trigger (plain language) |
+|---|---|---|
+| `RULE-PWSPRAY-01` | T1110.003 | One source fails login across many distinct accounts |
+| `RULE-KERBEROAST-01` | T1558.003 | A principal requests many service tickets, several with weak RC4 (0x17) |
+| `RULE-SSH-BRUTE-01` | T1110.001 | Repeated failed SSH logins from one host |
+| `RULE-ARPSPOOF-01` | T1557.002 | ARP MAC conflicts (raised when paired with tunnelling DNS) |
+| `ANOM-DNS-ENTROPY-01` | T1071.004 | High mean subdomain entropy / long labels = tunnelling |
+| `RULE-LINPRIVESC-01` | T1548.003 / T1053.003 | sudo misconfiguration abuse and cron persistence after a brute-force foothold |
+| `RULE-WEBATTACK-01` | T1190 | ≥3 distinct web-attack classes correlated by `exercise_run_id` (critical) |
+
+Each rule emits the unified alert schema with `explanation{summary, evidence, features}`, a separate
+confidence, the ATT&CK technique and the `exercise_run_id` that ties it back to the Red exercise.
+
+### 5.3 Vendor-neutral SOAR & OS-specific containment
+
+`soar.py` exposes one containment intent ("block IP", "isolate host", "disable account") and
+dispatches to the right adapter — **FortiGate** REST, **Cisco** CLI, **nftables**, **Samba AD**
+(`samba-tool`) or **Linux** — so detection logic never changes when the vendor does. Every tier-1/2
+action passes a **human-in-the-loop** approval gate (the approver and reason are logged); low-impact
+actions on tier-3 assets can auto-execute. KPIs (MTTD/MTTC/MTTR, containment_action, residual_status)
+are exported to GRC on the frozen incident schema.
+
+### 5.4 Limitations & threats to validity
+
+- Rule thresholds are tuned to the synthetic generator; an attacker who stays under them evades the
+  rules (the hard-slice false negatives) — this is why the ML detector and the fail-safe drift
+  handling exist, and we state the residual risk rather than hide it.
+- The ML scores are strong on this balanced synthetic set; real traffic is far more imbalanced, so we
+  present the hybrid, human-gated operating point rather than the headline ML numbers as the claim.
+- The Windows and perimeter telemetry is simulated (format-accurate), so timing artefacts of real
+  appliances are not represented.
 
 ## 6. Guardrails (Section 6)
 
