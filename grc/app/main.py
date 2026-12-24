@@ -173,6 +173,40 @@ def list_incidents() -> list[dict]:
     return [i["payload"] for i in INCIDENTS.values()]
 
 
+@app.get("/api/v1/governance/policy-hierarchy")
+def policy_hierarchy(control_id: str = "A.9.4", framework: str = "ISO27001") -> list[dict]:
+    """Pillar I (G-ING-03): generate the executive-mandate -> policy -> standard -> procedure tiers
+    for a control from the catalogue (falls back to a generic access-control title if unknown)."""
+    import sys
+    sys.path.insert(0, str(APP_DIR))
+    import triad_grc.governance as gov
+    import triad_grc.rag as rag
+    store = rag.ControlStore.from_catalogue(CATALOGUE)
+    ctrl = next((c for c in store.controls if c.control_id == control_id and c.framework == framework),
+                None)
+    title = ctrl.title if ctrl else "Access Control"
+    text = ctrl.text if ctrl else "access is restricted to authorised users"
+    return gov.generate_policy_hierarchy(control_id, title, text, framework)
+
+
+@app.get("/api/v1/governance/ai-models")
+def ai_models() -> list[dict]:
+    """Pillar I (G-ING-04): ISO 42001 register of the platform's own Red/Blue/GRC AI models."""
+    import sys
+    sys.path.insert(0, str(APP_DIR))
+    import triad_grc.governance as gov
+    return gov.default_ai_model_register()
+
+
+@app.post("/api/v1/governance/sla-audit")
+def sla_audit(body: dict) -> dict:
+    """Pillar IV (G-BIA-04): flag vague/unenforceable terms in a third-party SLA clause."""
+    import sys
+    sys.path.insert(0, str(APP_DIR))
+    import triad_grc.governance as gov
+    return gov.audit_sla(str(body.get("clause", "")))
+
+
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard() -> str:
     return (APP_DIR / "dashboard/index.html").read_text()
