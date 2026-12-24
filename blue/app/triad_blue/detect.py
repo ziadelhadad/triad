@@ -60,6 +60,7 @@ class Detector:
             "sqli_attempt": ("SQL-injection auth bypass", "CWE-89"),
             "bola_attempt": ("Broken object-level authorization", "CWE-639"),
             "logic_abuse": ("Business-logic abuse (negative quantity)", "CWE-840"),
+            "llm_injection": ("Prompt injection / secret leak via AI chatbot", "CWE-1427"),
         }
         by_src = defaultdict(list)
         for e in events:
