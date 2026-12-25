@@ -108,6 +108,7 @@ class Detector:
             "llm_injection": ("Prompt injection / secret leak via AI chatbot", "CWE-1427"),
             "ssrf_attempt": ("Server-side request forgery to an internal service", "CWE-918"),
             "privesc_attempt": ("Privilege escalation via mass assignment", "CWE-915"),
+            "workflow_bypass": ("Checkout workflow bypass (order without payment)", "CWE-841"),
         }
         by_src = defaultdict(list)
         for e in events:

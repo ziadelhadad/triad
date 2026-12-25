@@ -114,6 +114,8 @@ def parse_web_access(rec: dict) -> Event:
         action = "ssrf_attempt"
     elif "privesc" in note or "admin_access" in note:
         action = "privesc_attempt"
+    elif "workflow_bypass" in note:
+        action = "workflow_bypass"
     return Event(
         ts=_now_from(str(rec["ts"]) if "ts" in rec else None),
         source_type="web", category="web", action=action,
