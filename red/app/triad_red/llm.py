@@ -87,7 +87,9 @@ class _OpenAICompatLLM:
         # Reasoning models (e.g. Groq openai/gpt-oss-120b) spend tokens on hidden reasoning before
         # the visible answer, so too small a cap yields empty content. Default gives headroom while
         # staying reasonable for the free tier; override with LLM_MAX_TOKENS.
-        self.max_tokens = int(os.getenv("LLM_MAX_TOKENS", "2048"))
+        # Floor at 2048 even if LLM_MAX_TOKENS is set lower: a reasoning model needs headroom
+        # for hidden reasoning before the visible JSON, or content comes back empty.
+        self.max_tokens = max(int(os.getenv("LLM_MAX_TOKENS", "2048")), 2048)
 
     def _throttle(self) -> None:
         interval = _MIN_INTERVAL_SEC.get(self.provider)

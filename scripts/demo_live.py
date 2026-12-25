@@ -179,30 +179,40 @@ def main(argv: list[str]) -> int:
         web = None
         started = time.time()
         warned_assets: set[str] = set()
+        verified_count = 0
         for i, chain in enumerate(chains, 1):
             print(f"== [{i}/{len(chains)}] Red: {chain.__name__} ==")
             finding = chain(args.base, run_id)
             _print_finding(finding, as_json=args.json)
             print(f"   exploit_status = {finding.exploit_status}")
             if not finding.verified:
-                print("!! Chain not verified, so nothing is sent to GRC.")
-                return 1
+                # One chain failing (e.g. leftover state) must not abort the whole demo.
+                print("!! Chain not verified, so nothing is sent to GRC; continuing with the rest.")
+                continue
             row = live_demo.risk_row(grc, finding.target_asset)
             # Only warn about a stale GRC the FIRST time we touch an asset; later chains of this
             # same run legitimately find their own findings already there.
             if row["findings"] and finding.target_asset not in warned_assets:
                 print("!! GRC still holds findings for this asset from an earlier run; "
-                      "for a clean before/after, run: docker compose restart grc-api")
+                      "for a clean before/after, run: docker compose restart nilecart grc-api")
             warned_assets.add(finding.target_asset)
             _show_risk("before", row)
             event = finding.to_event()
             try:
                 live_demo.publish(grc, "findings", event)
             except live_demo.GRCRejected as e:
-                print(f"!! {e}")
-                return 1
+                print(f"!! GRC rejected the finding: {e}; continuing with the rest.")
+                continue
+            verified_count += 1
             _show_risk("after finding", live_demo.risk_row(grc, finding.target_asset))
-            web = web or event["payload"]
+            last_payload = event["payload"]
+            if event["payload"].get("domain") == "web_session":
+                web = web or event["payload"]
+        if verified_count == 0:
+            print("!! No chain verified. Try a clean state:  docker compose restart nilecart grc-api")
+            return 1
+        # Prefer the web finding for the incident; fall back to any verified finding.
+        web = web or last_payload
         print(f"   Refresh {args.grc}/dashboard to show the raised risk.")
 
         print("== [2/3] Blue: ingest target log + detect ==")

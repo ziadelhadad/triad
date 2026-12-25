@@ -182,6 +182,10 @@ async def login(request: Request) -> Response:
     bypass = "' or '1'='1" in pw.lower() or "' or 1=1" in pw.lower()
     user = USERS.get(email)
     if user and (pw == user["pw"] or bypass):
+        # A fresh login starts a fresh customer session: resetting the role here means the
+        # privilege-escalation demo (set role=admin, then read admin metrics) is repeatable and
+        # does not depend on leftover state from an earlier run.
+        SESSION_ROLE[user["sid"]] = "customer"
         _log(request, 200, "login_ok" + (" sqli_bypass" if bypass and pw != user["pw"] else ""))
         return JSONResponse({"session": user["sid"], "user_id": user["id"]})
     _log(request, 401, "login_fail")
