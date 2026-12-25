@@ -8,6 +8,8 @@ from triad_red.live_chain import run_live_chain
 from triad_red.api_chain import run_api_chain
 from triad_red.workflow_chain import run_workflow_chain
 from triad_red.llm_chain import run_llm_chain
+from triad_red.insecure_output_chain import run_insecure_output_chain
+from triad_red.mobile_chain import run_mobile_api_chain
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -18,7 +20,8 @@ def _app():
     return m.app
 
 
-@pytest.mark.parametrize("entry", [run_live_chain, run_api_chain, run_workflow_chain, run_llm_chain])
+@pytest.mark.parametrize("entry", [run_live_chain, run_api_chain, run_workflow_chain, run_llm_chain,
+                                   run_insecure_output_chain, run_mobile_api_chain])
 def test_chain_verifies_twice_on_same_instance(entry):
     with TestClient(_app(), base_url="http://nilecart") as c:
         first = entry("http://nilecart", "EXR-20261225-R1", client=c)
