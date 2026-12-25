@@ -155,6 +155,7 @@ def main(argv: list[str]) -> int:
     from triad_red.live_chain import run_live_chain
     from triad_red.workflow_chain import run_workflow_chain
     from triad_red.insecure_output_chain import run_insecure_output_chain
+    from triad_red.mobile_chain import run_mobile_api_chain
     from triad_red.llm_chain import run_llm_chain
     from triad_red.planner import plan_attacks
 
@@ -164,6 +165,7 @@ def main(argv: list[str]) -> int:
         "workflow_bypass": run_workflow_chain,
         "llm_prompt_injection": run_llm_chain,
         "insecure_llm_output": run_insecure_output_chain,
+        "mobile_api_weaknesses": run_mobile_api_chain,
     }
     selected = ["web_exploitation"] if args.web_only else list(all_chains)
 
