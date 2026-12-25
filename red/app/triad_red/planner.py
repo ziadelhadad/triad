@@ -19,6 +19,18 @@ _SYSTEM = (
 )
 
 
+def active_model() -> str:
+    """Name the model that will actually be used (from LLM_MODEL, else the provider default), or ''
+    when the offline heuristic path is active. Never touches the key value."""
+    from .llm import _DEFAULT_MODELS
+    provider = os.getenv("LLM_PROVIDER", "").lower()
+    if provider == "ollama":
+        return os.getenv("LLM_MODEL", "qwen2.5:3b")
+    if provider in {"anthropic", "openai", "groq"} and os.getenv("LLM_API_KEY"):
+        return os.getenv("LLM_MODEL", _DEFAULT_MODELS.get(provider, ""))
+    return ""
+
+
 def active_provider() -> str:
     """Name the provider that will actually be used, without touching the key value. 'offline' means
     the EchoLLM heuristic path (no key, or provider unset)."""

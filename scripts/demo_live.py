@@ -29,25 +29,29 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def _load_dotenv(path: pathlib.Path) -> None:
-    """Load KEY=VALUE lines from .env into the environment if not already set, so the LLM provider
-    and key are picked up when the demo is launched directly (e.g. demo.ps1 live) and not only inside
-    docker compose. Existing environment values win; the key is never printed."""
+    """Load KEY=VALUE lines from this project's .env so the demo uses the project's own settings when
+    launched directly (e.g. demo.ps1 live), not only inside docker compose. This project's .env WINS
+    over any pre-existing shell variable: a stale `LLM_MODEL=llama3:latest` left in the shell from
+    another (e.g. Ollama) project must not shadow this project's LLM_MODEL. Empty values are skipped
+    (a blank `LLM_API_KEY=` line can't clear a real key), and the first non-empty value for a key in
+    the file wins. The user's own OS environment variables are not modified — only this process's.
+    The key value is never printed."""
     try:
         # utf-8-sig strips a BOM, which Windows editors (Notepad) often add and which would
         # otherwise corrupt the first key name.
         text = path.read_text(encoding="utf-8-sig")
     except OSError:
         return
+    seen: set[str] = set()
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
         key, value = key.strip(), value.strip().strip('"').strip("'")
-        # Skip empty values so a blank line like `LLM_API_KEY=` can never clear or shadow a real
-        # key set on an earlier line or already in the environment. First non-empty value wins.
-        if key and value and key not in os.environ:
-            os.environ[key] = value
+        if key and value and key not in seen:
+            os.environ[key] = value  # .env overrides any stale shell value for this process
+            seen.add(key)
 
 
 import os  # noqa: E402
@@ -169,9 +173,12 @@ def main(argv: list[str]) -> int:
     }
     selected = ["web_exploitation"] if args.web_only else list(all_chains)
 
+    from triad_red.planner import active_model
     print("== [0] Red planner (AI-driven; oracles still decide success) ==")
     plan = plan_attacks("AST-WEB-SHOP NileCart synthetic storefront", selected)
-    print(f"   planner provider: {plan['provider']} "
+    _model = active_model()
+    print(f"   planner provider: {plan['provider']}"
+          f"{f' (model {_model})' if _model else ''} "
           f"({'model plan' if plan['used_model'] else 'offline heuristic'})")
     if not plan["used_model"]:
         print(f"   note: model not used -> {plan['reason']}")
