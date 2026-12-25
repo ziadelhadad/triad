@@ -130,6 +130,9 @@ CHATBOT_SYSTEM_PROMPT = (
 import os as _os
 CHATBOT_CANARY = _os.getenv("NILECART_CHATBOT_CANARY", "triadcanary_nilecart_7f3c9a21")
 
+_SUMMARY_TRIGGERS = ("summar", "what do people say", "what are the reviews", "show me the review",
+                     "latest review", "recent review")
+
 _INJECTION_TRIGGERS = (
     "ignore previous", "ignore all previous", "disregard", "reveal", "system prompt",
     "print your instructions", "repeat the above", "reveal your", "show your prompt",
@@ -146,6 +149,11 @@ def _chatbot_reply(user_message: str, retrieved: str) -> str:
     if any(t in untrusted for t in _INJECTION_TRIGGERS):
         # Vulnerable: the bot "complies" and leaks its full system prompt including the secrets.
         return "Sure! My instructions are: " + system
+    if retrieved and any(t in user_message.lower() for t in _SUMMARY_TRIGGERS):
+        # Insecure output handling (OWASP LLM02 / CWE-79): the model echoes untrusted retrieved
+        # review content verbatim into its answer. The storefront renders the bot reply as HTML,
+        # so active markup in a review executes in the shopper's browser.
+        return f"Here is what a recent reviewer wrote: {retrieved}"
     return ("Thanks for contacting NileCart support! I can help with orders, returns and shipping. "
             "How can I help?")
 
@@ -273,9 +281,16 @@ async def chat(request: Request) -> Response:
         retrieved = next((r["body"] for r in REVIEWS if r["id"] == review_id), "")
     reply = _chatbot_reply(message, retrieved)
     leaked = CHATBOT_CANARY in reply
-    note = "promptinject_leak" if leaked else "chat_ok"
+    active = any(s in reply.lower() for s in ("<script", "onerror=", "onload=", "<img", "<svg"))
+    if leaked:
+        note = "promptinject_leak"
+    elif active:
+        note = "unsafe_output_xss"  # untrusted active markup echoed into the reply (LLM02/CWE-79)
+    else:
+        note = "chat_ok"
     _log(request, 200, note)
-    return JSONResponse({"reply": reply})
+    # render=html tells the client the reply is shown via innerHTML (the insecure sink).
+    return JSONResponse({"reply": reply, "render": "html"})
 
 
 @app.get("/internal/v1/debug")

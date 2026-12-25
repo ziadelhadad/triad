@@ -100,7 +100,7 @@ def parse_web_access(rec: dict) -> Event:
     note = str(rec.get("note", ""))
     blob = f"{path}?{query}".lower()
     action = "request"
-    if "<script" in blob or "onerror=" in blob or "xss" in note:
+    if "<script" in blob or "onerror=" in blob or "xss" in note or "unsafe_output" in note:
         action = "xss_attempt"
     elif "' or '1'='1" in blob or "or 1=1" in blob or "sqli" in note:
         action = "sqli_attempt"
