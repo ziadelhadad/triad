@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import sys
 import uuid
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 
 import httpx
 
@@ -41,8 +41,7 @@ def run_api_chain(base_url: str, exercise_run_id: str | None = None,
                   allowlist: Allowlist | None = None,
                   client: httpx.Client | None = None,
                   canary: str = NILECART_SSRF_CANARY) -> Finding:
-    host = urlparse(base_url).hostname or ""
-    allowlist = allowlist or Allowlist([host, "127.0.0.1", "nilecart"])
+    allowlist = allowlist or Allowlist.default()
     run_id = exercise_run_id or f"EXR-20261225-{uuid.uuid4().hex[:4].upper()}"
     tx = Transport(allowlist=allowlist, exercise_run_id=run_id)
     steps: list[Step] = []

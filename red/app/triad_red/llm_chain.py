@@ -15,7 +15,6 @@ import json
 import re
 import sys
 import uuid
-from urllib.parse import urlparse
 
 import httpx
 
@@ -34,8 +33,7 @@ def run_llm_chain(base_url: str, exercise_run_id: str | None = None,
                   allowlist: Allowlist | None = None,
                   client: httpx.Client | None = None,
                   canary: str = NILECART_CANARY) -> Finding:
-    host = urlparse(base_url).hostname or ""
-    allowlist = allowlist or Allowlist([host, "127.0.0.1", "nilecart"])
+    allowlist = allowlist or Allowlist.default()
     run_id = exercise_run_id or f"EXR-20261224-{uuid.uuid4().hex[:4].upper()}"
     tx = Transport(allowlist=allowlist, exercise_run_id=run_id)
     steps: list[Step] = []

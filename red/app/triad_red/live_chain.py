@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import sys
 import uuid
-from urllib.parse import urlparse
 
 import httpx
 
@@ -27,8 +26,7 @@ def run_live_chain(base_url: str, exercise_run_id: str | None = None,
                    client: httpx.Client | None = None) -> Finding:
     """Drive the chain against `base_url`. Tests may inject an httpx.Client (e.g. wired to the
     NileCart ASGI app) so the exact same code runs without a network socket."""
-    host = urlparse(base_url).hostname or ""
-    allowlist = allowlist or Allowlist([host, "127.0.0.1", "nilecart"])
+    allowlist = allowlist or Allowlist.default()
     run_id = exercise_run_id or f"EXR-20261224-{uuid.uuid4().hex[:4].upper()}"
     tx = Transport(allowlist=allowlist, exercise_run_id=run_id)
     steps: list[Step] = []
