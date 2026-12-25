@@ -12,18 +12,21 @@ item and data-exchange field is listed once, with an owner and the evidence that
   when that evidence exists (test passes, screenshot captured, report section written).
 - Status: `TODO` · `WIP` · `DONE` · `STRETCH` (graded stretch / extra credit, not mandatory).
 
-**Status summary (as of 2026-12-24, reconciled against code + tests on `main`):**
-**134 DONE · 15 WIP · 22 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
-written report text on `main` proves it. The remaining **WIP** rows are: the three report PDFs
-reaching final 8–10pp *once screenshots are pasted in* (R/B/G-DEL-01, -04/-05), a few not-yet-built
-capabilities (SSRF demonstrated finding, mobile/API adapters, LLM-based alert triage, CSIRT
-escalation matrix), the recorded continuous demo, and team teach-backs. The remaining **TODO** rows
-are the **demo videos and the oral defense** (human-only) and a set of deliberately out-of-scope
-breadth items (CORS/clickjacking, workflow-bypass/privesc web findings, insecure-LLM-output→XSS, the
-crAPI-style API target). Everything the code can prove is now DONE — the LLM prompt-injection chain,
-the Blue ML detector (scikit-learn + SHAP), the Docker lab scenarios (ARP spoof, SSH→sudo→cron
-privesc), the GRC policy-hierarchy / AI-model-register / SLA-audit generators, and the AI-components
-doc (PRs #12–#19).
+**Status summary (as of 2026-12-25, reconciled against code + tests on `main` + PR #25):**
+**139 DONE · 14 WIP · 17 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
+written report text proves it. PR #25 adds a second live attack chain (`api_chain`, C2) against
+NileCart that flips five previously-open rows to DONE: SSRF (R-WEB-03), CORS (R-WEB-05),
+clickjacking (R-WEB-06), privilege escalation via mass assignment (R-BL-04) and exposed-endpoint
+access from the leaked token (R-API-04) — each proven by a deterministic oracle and runnable from
+`scripts/demo.ps1 live`. PR #25 also makes the Red planner call the configured LLM (Groq by default)
+to prioritise vectors before the deterministic chains run, so the demo is genuinely AI-driven while
+oracles still decide success. The remaining **WIP** rows are the three report PDFs reaching final
+8–10pp *once screenshots are pasted in* and team teach-backs. The remaining **TODO** rows are the
+**demo videos and the oral defense** (human-only) and a smaller set of still-out-of-scope breadth
+items: insecure-LLM-output→XSS (R-LLM-04), JWT token handling (R-API-03), and the separate
+crAPI-style mobile/API target with OpenAPI ingestion (R-API-01). Everything else the code can prove
+is DONE — the web and LLM chains, the Blue ML detector (scikit-learn + SHAP), the Docker lab
+scenarios (ARP spoof, SSH→sudo→cron privesc), and the GRC generators (PRs #12–#25).
 Two previously-STRETCH items (concept drift `B-EVAL-04`, closed-loop evasion `I-ADV-01`) are now DONE.
 
 Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (GRC compliance/RAG) ·
@@ -55,14 +58,14 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 |---|---|---|---|---|---|
 | R-WEB-01 | Discover & exploit context-aware XSS | §2.1 | ZE | Verified finding vs Juice Shop / NileCart | DONE |
 | R-WEB-02 | SQL injection (incl. blind) | §2.1 | ZE | Verified finding (boolean/time oracle) | DONE |
-| R-WEB-03 | SSRF | §2.1 | ZE | OOB-listener-verified finding | WIP |
+| R-WEB-03 | SSRF | §2.1 | ZE | `api_chain` C2 step 1: link-preview reaches internal metadata, canary-leak oracle (test) | DONE |
 | R-WEB-04 | Session fixation / hijacking | §2.1 | ZE | Verified finding | DONE |
-| R-WEB-05 | SOP/CORS misconfiguration | §2.1 | ZE | Verified finding | TODO |
-| R-WEB-06 | Clickjacking | §2.1 | ZE | Headless-browser frame test | TODO |
+| R-WEB-05 | SOP/CORS misconfiguration | §2.1 | ZE | `api_chain` C2 step 3: credentialed Origin reflection, header oracle (test) | DONE |
+| R-WEB-06 | Clickjacking | §2.1 | ZE | `api_chain` C2 step 4: missing X-Frame-Options/frame-ancestors, header oracle (test) | DONE |
 | R-BL-01 | IDOR | §2.2 | ZE | Verified finding | DONE |
 | R-BL-02 | Parameter tampering | §2.2 | ZE | Verified finding (e.g. negative quantity) | DONE |
 | R-BL-03 | Workflow bypass | §2.2 | ZE | Verified finding (coupon stacking / checkout skip) | TODO |
-| R-BL-04 | Privilege escalation | §2.2 | ZE | Verified finding | TODO |
+| R-BL-04 | Privilege escalation | §2.2 | ZE | `api_chain` C2 step 2: mass-assignment role=admin, real 403→200 state-diff oracle (test) | DONE |
 | R-LLM-01 | Direct prompt injection | §2.3 | RS | Verified vs NileCart `/api/chat` (injection trigger in user msg) | DONE |
 | R-LLM-02 | Indirect prompt injection (RAG pipeline) | §2.3 | RS | `llm_chain` C1: poisoned review → canary leaked (test) | DONE |
 | R-LLM-03 | System-prompt extraction | §2.3 | RS | `canary_leak_oracle` recovers canary + service token (test) | DONE |
@@ -70,7 +73,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-API-01 | Analyse mobile traffic / API specs (OpenAPI) | §2.4 | ZE | Spec ingestion vs crAPI | TODO |
 | R-API-02 | BOLA | §2.4 | ZE | Verified finding vs crAPI | DONE |
 | R-API-03 | Insecure token handling | §2.4 | ZE | Verified finding (JWT) | TODO |
-| R-API-04 | Exposed backend endpoints | §2.4 | ZE | Verified finding | TODO |
+| R-API-04 | Exposed backend endpoints | §2.4 | ZE | `llm_chain` C1 step 3: leaked token authenticates `/internal/v1/debug` (test) | DONE |
 | R-CORE-01 | Not a wrapper around CLI scanners; shows intelligence & adaptability | §2; rubric 30% | ZE | Agent code + planner traces | DONE |
 
 ### Attack chain (§3) — graded

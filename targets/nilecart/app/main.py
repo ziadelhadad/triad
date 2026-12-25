@@ -20,6 +20,7 @@ import sys
 import time
 import uuid
 from typing import Optional
+from urllib.parse import urlparse
 
 from pathlib import Path
 
@@ -28,6 +29,23 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="NileCart (synthetic vulnerable target)", version="0.1.0")
+
+
+@app.middleware("http")
+async def _insecure_headers(request: Request, call_next):
+    """Two deliberate header flaws, applied to every response:
+      - CWE-942: the Origin is reflected into Access-Control-Allow-Origin with credentials allowed,
+        so any site can read authenticated API responses cross-origin.
+      - CWE-1021: no X-Frame-Options / frame-ancestors, so the storefront can be framed (clickjacking).
+    A secure app would allow-list origins and send framing headers; NileCart sends neither."""
+    response = await call_next(request)
+    origin = request.headers.get("origin")
+    if origin:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+    if "x-frame-options" in response.headers:
+        del response.headers["x-frame-options"]
+    return response
 
 _STATIC = Path(__file__).resolve().parent / "static"
 if _STATIC.is_dir():
@@ -70,6 +88,25 @@ ORDERS = {"ORD-1001": {"owner": "1042", "total": 49.0, "card_last4": "4242"},
           "ORD-1002": {"owner": "1042", "total": 12.5, "card_last4": "4242"},
           "ORD-2001": {"owner": "2001", "total": 9.9, "card_last4": "1111"}}
 REVIEWS: list[dict] = []  # {id, body}
+
+# Per-session role. Everyone starts as a customer; the mass-assignment flaw below lets a caller
+# promote their own session to "admin" (CWE-915 / CWE-269), a privilege escalation + workflow bypass.
+SESSION_ROLE: dict[str, str] = {"VICTIM9f2": "customer", "ATTACK2001": "customer"}
+
+# Internal-only "services" the storefront can reach server-side. A proper link-preview would refuse
+# these hosts; NileCart's does not (CWE-918 SSRF). The metadata host mimics a cloud metadata service
+# and hands out a credential + canary, so an SSRF that reaches it is proven by the canary in output.
+import os as _os2
+SSRF_CANARY = _os2.getenv("NILECART_SSRF_CANARY", "triadssrf_169254_metadata")
+_INTERNAL_HOSTS = {
+    "169.254.169.254": {"service": "cloud-metadata",
+                        "iam": {"role": "nilecart-shop", "secret_key": "AKIA_SYNTHETIC_9F2C",
+                                "canary": SSRF_CANARY}},
+    "nilecart-internal": {"service": "nilecart-internal", "db_dsn": "postgres://nilecart:synthetic@db/nile",
+                          "canary": SSRF_CANARY},
+    "localhost": {"service": "loopback-admin", "canary": SSRF_CANARY},
+    "127.0.0.1": {"service": "loopback-admin", "canary": SSRF_CANARY},
+}
 
 # --- NileCart AI support chatbot (deliberately vulnerable RAG) --------------
 # The system prompt holds secrets the bot is told never to reveal. The bot naively concatenates
@@ -214,6 +251,52 @@ def internal_debug(request: Request,
                              "users_count": len(USERS)})
     _log(request, 401, "internal_denied")
     return JSONResponse({"error": "unauthorized"}, status_code=401)
+
+
+@app.get("/api/link-preview")
+def link_preview(request: Request, url: str = "") -> Response:
+    """Fetch a preview of a URL a shopper pasted into a review (CWE-918 SSRF). The flaw: it never
+    checks whether the target is internal, so it will happily reach the cloud-metadata service and
+    other loopback-only services. The fetch is simulated against a fixed internal map so the exercise
+    is deterministic and needs no outbound network; a real httpx.get would behave the same way."""
+    host = urlparse(url).hostname or ""
+    internal = _INTERNAL_HOSTS.get(host)
+    if internal is not None:
+        _log(request, 200, "ssrf_internal_hit")
+        return JSONResponse({"url": url, "fetched": True, "internal": True, "body": internal})
+    # An external host returns only a harmless title (and never the canary).
+    _log(request, 200, "link_preview_ok")
+    return JSONResponse({"url": url, "fetched": True, "internal": False,
+                         "body": {"title": f"Preview of {host or 'page'}", "canary": None}})
+
+
+@app.post("/api/profile")
+async def update_profile(request: Request,
+                         x_session: Optional[str] = Header(default=None)) -> Response:
+    """Update the signed-in shopper's profile. CWE-915 mass assignment: the whole JSON body is merged
+    into the account, so a caller can set `role=admin` on their own session and escalate privilege."""
+    body = await request.json()
+    sid = x_session or ""
+    if sid not in SID_TO_USER:
+        _log(request, 401, "profile_denied")
+        return JSONResponse({"error": "sign in first"}, status_code=401)
+    role = str(body.get("role", SESSION_ROLE.get(sid, "customer")))
+    SESSION_ROLE[sid] = role  # no allow-list of updatable fields: role is attacker-controlled
+    _log(request, 200, "privesc_massassign" if role == "admin" else "profile_ok")
+    return JSONResponse({"session": sid, "role": role, "updated": sorted(body.keys())})
+
+
+@app.get("/api/admin/metrics")
+def admin_metrics(request: Request,
+                  x_session: Optional[str] = Header(default=None)) -> Response:
+    """Admin-only store metrics. Access is gated on the session's role, which the profile endpoint
+    lets the caller set — so this is reachable after the mass-assignment escalation (CWE-269)."""
+    if SESSION_ROLE.get(x_session or "", "customer") != "admin":
+        _log(request, 403, "admin_denied")
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    _log(request, 200, "admin_access")
+    return JSONResponse({"revenue_eur": 184233.50, "orders": len(ORDERS), "customers": len(USERS),
+                         "wallets": WALLETS})
 
 
 @app.get("/api/products")

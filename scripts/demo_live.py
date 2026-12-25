@@ -26,6 +26,29 @@ import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def _load_dotenv(path: pathlib.Path) -> None:
+    """Load KEY=VALUE lines from .env into the environment if not already set, so the LLM provider
+    and key are picked up when the demo is launched directly (e.g. demo.ps1 live) and not only inside
+    docker compose. Existing environment values win; the key is never printed."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+import os  # noqa: E402
+
+_load_dotenv(ROOT / ".env")
 sys.path.insert(0, str(ROOT / "red/app"))
 sys.path.insert(0, str(ROOT / "blue/app"))
 sys.path.insert(0, str(ROOT / "grc/app"))
@@ -87,7 +110,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--grc", default="http://127.0.0.1:8019", help="GRC API base URL")
     ap.add_argument("--run-id", default=None)
     ap.add_argument("--approver", default=None, help="who approves containment (asked if omitted)")
-    ap.add_argument("--llm", action="store_true", help="also run the chatbot prompt-injection chain")
+    ap.add_argument("--llm", action="store_true",
+                    help="also run the chatbot prompt-injection chain (on by default; kept for compatibility)")
+    ap.add_argument("--web-only", action="store_true",
+                    help="run only the core web chain (skip the API and chatbot chains)")
     args = ap.parse_args(argv)
     run_id = args.run_id or _run_id()
 
@@ -105,11 +131,27 @@ def main(argv: list[str]) -> int:
     from triad_blue.soar import default_soar
     from triad_grc.aar import build_aar
     from triad_integration import live_demo
+    from triad_red.api_chain import run_api_chain
     from triad_red.live_chain import run_live_chain
     from triad_red.llm_chain import run_llm_chain
+    from triad_red.planner import plan_attacks
+
+    all_chains = {
+        "web_exploitation": run_live_chain,
+        "api_weaknesses": run_api_chain,
+        "llm_prompt_injection": run_llm_chain,
+    }
+    selected = ["web_exploitation"] if args.web_only else list(all_chains)
+
+    print("== [0/3] Red planner (AI-driven; oracles still decide success) ==")
+    plan = plan_attacks("AST-WEB-SHOP NileCart synthetic storefront", selected)
+    print(f"   planner provider: {plan['provider']} "
+          f"({'model plan' if plan['used_model'] else 'offline heuristic'})")
+    print(f"   prioritised: {', '.join(plan['prioritised_vectors'])}")
+    print(f"   rationale: {plan['rationale']}")
+    chains = [all_chains[name] for name in plan["prioritised_vectors"]]
 
     with httpx.Client(base_url=args.grc, timeout=10.0) as grc:
-        chains = [run_live_chain] + ([run_llm_chain] if args.llm else [])
         web = None
         started = time.time()
         for chain in chains:

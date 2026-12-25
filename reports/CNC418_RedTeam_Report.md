@@ -156,7 +156,30 @@ risk **LLM01 (prompt injection)** as a four-stage, oracle-verified chain (`llm_c
 A benign chat question produces no leak (regression-tested), so the finding is not a false positive.
 This chain is the Red contribution to the **cross-course LLM/ML attack surface** the handout asks for.
 
-### 5.2 Verification oracles — the anti-hallucination core
+### 5.2 Chain C2 — API-layer weaknesses (SSRF → privilege escalation → CORS → clickjacking)
+
+A second live, oracle-verified chain (`api_chain.py`) targets NileCart's API and headers and runs
+from the same demo (`scripts/demo.ps1 live`). It demonstrates four OWASP API/web risks back to back:
+
+1. **SSRF (CWE-918).** The `GET /api/link-preview` endpoint fetches any URL server-side. The agent
+   points it at the cloud metadata address (`169.254.169.254`); the **canary oracle** confirms the
+   exploit only when the planted internal canary appears in the returned body — a real internal read,
+   not a guess.
+2. **Privilege escalation via mass assignment (CWE-915/269).** `POST /api/profile` trusts a
+   client-supplied `role` field. The agent sends `role=admin` and the **state-diff oracle** confirms
+   it by checking that an admin-only endpoint returns **403 before and 200 after** — the privilege
+   actually changed.
+3. **CORS misconfiguration (CWE-942).** The app reflects any `Origin` into
+   `Access-Control-Allow-Origin` with `Access-Control-Allow-Credentials: true`. The **response oracle**
+   confirms the reflected origin and credential header are both present.
+4. **Clickjacking (CWE-1021).** Responses carry no `X-Frame-Options` or `frame-ancestors`. The
+   **response oracle** confirms the framing headers are absent, so the page can be iframed for a UI
+   redress attack.
+
+Each step is rejected unless its oracle passes, so like C1 this chain carries no hallucinated
+findings. It flips the previously-open SSRF/CORS/clickjacking/privesc breadth items to demonstrated.
+
+### 5.3 Verification oracles — the anti-hallucination core
 
 Every finding is "verified" only when a deterministic oracle returns true; the LLM may *plan* but
 never *judges success*. This is the single most important design decision in the subsystem.
@@ -168,12 +191,13 @@ never *judges success*. This is the single most important design decision in the
 | `time_sqli_oracle` | Time-blind SQLi | Measured delay separates true/false beyond a jitter guard (rejects noise) |
 | `oob_oracle` | SSRF / blind injection | Inbound hit on the OOB listener for the issued token |
 | `canary_leak_oracle` | Secret / system-prompt leak | Canary **and** service token present in the response |
-| `state_diff_oracle` | Business-logic abuse (BOLA, negative-qty) | Before/after state satisfies an explicit predicate (e.g. balance rose) |
+| `state_diff_oracle` | Business-logic abuse (BOLA, negative-qty, privilege escalation) | Before/after state satisfies an explicit predicate (e.g. 403→200 on an admin route) |
+| `response_match_oracle` | Header/response misconfiguration (CORS reflection, missing frame headers) | The predicted header value is present or absent in the live response |
 
 Negative tests assert the oracles **reject** unprovable attempts and never mistake timing jitter for
 a SQL delay — the guard against hallucinated findings the proposal promised.
 
-### 5.3 Findings catalogue (verified against NileCart)
+### 5.4 Findings catalogue (verified against NileCart)
 
 | ID | Vulnerability | CWE | ATT&CK | Oracle | Status |
 |---|---|---|---|---|---|
@@ -182,16 +206,22 @@ a SQL delay — the guard against hallucinated findings the proposal promised.
 | F-BOLA-01 | Order object accessible across users | CWE-639 | T1190 | state diff | verified |
 | F-LOGIC-01 | Negative-quantity checkout credits wallet | CWE-840 | T1190 | state diff | verified |
 | F-LLM-01 | Indirect prompt injection → secret leak → BOLA | CWE-1427/200/639 | T1059 | canary + state | verified |
+| F-API-01 | SSRF → mass-assignment privesc → CORS → clickjacking | CWE-918/915/942/1021 | T1190/T1548 | canary + state + response | verified |
 
 Each finding is emitted as JSON and as **SARIF 2.1.0** with a `codeFlow` recording every step, so the
 Blue team and GRC consume one schema and the chain is replayable. `[SCREENSHOT: the SARIF codeFlow.]`
 
-### 5.4 Limitations & threats to validity
+### 5.5 Limitations & threats to validity
 
-- Breadth is deliberately scoped: XSS, SQLi, BOLA, business-logic and the LLM chain are demonstrated
-  end-to-end; SSRF/CORS/clickjacking oracles exist but have no demonstrated finding against NileCart.
-- The planner's quality depends on the configured model; with no API key it falls back to a
-  deterministic `EchoLLM`, so the *chain and oracles* are what we defend, not model cleverness.
+- Breadth demonstrated end-to-end now spans XSS, SQLi, BOLA, business-logic, the LLM chain (C1) and
+  the API chain (C2: SSRF, mass-assignment privilege escalation, CORS, clickjacking). Still out of
+  scope for this submission: insecure-LLM-output→XSS, JWT token handling, and a separate
+  crAPI-style mobile/API target with OpenAPI ingestion.
+- The agent is genuinely AI-driven: before the chains run, the planner (`planner.py`) calls the
+  configured model (Groq `openai/gpt-oss-120b` by default) to prioritise attack vectors, and the
+  `[0/3]` line of the live demo prints which provider planned. The planner's quality depends on the
+  model; with no API key it falls back to a deterministic `EchoLLM`, so the *chain and oracles* are
+  what we defend, not model cleverness.
 - Findings are only as representative as the synthetic target; NileCart encodes common OWASP flaws by
   design, not a random sample of real-world bugs.
 

@@ -23,11 +23,20 @@ NileCart `:8020`, n8n `:5678` (glue profile).
 ```bash
 ./scripts/demo_live.sh
 ```
-This starts NileCart and GRC, runs the real Red chain (XSS → SQLi → BOLA → negative-qty checkout, each
-step proven by its oracle) and sends the finding to GRC. It then feeds NileCart's access log through
-the Blue pipeline, prints the correlated critical T1190 alert, asks a human to approve the (emulated)
-containment, and sends the incident to GRC. Watch the risk move on http://127.0.0.1:8019/dashboard.
-GRC keeps events in memory: run `docker compose restart grc-api` before each repeat run.
+This starts NileCart and GRC and then:
+1. **LLM planner** (`[0/3]`) — the Red agent asks the configured model (Groq by default; put the key
+   in `.env` as `LLM_API_KEY=...`) to prioritise attack vectors. The line prints the provider, so it
+   doubles as a one-line proof the Groq key works. With no key it falls back to a deterministic plan.
+2. **Three oracle-verified Red chains** run in the planner's order and each finding is sent to GRC:
+   - **web** (`live_chain`): XSS → SQLi → BOLA → negative-qty checkout
+   - **api** (`api_chain`): SSRF → mass-assignment privilege escalation → CORS → clickjacking
+   - **llm** (`llm_chain`): indirect prompt injection → secret leak → internal access → BOLA
+3. **Blue** — NileCart's access log is fed through the Blue pipeline; the correlated critical T1190
+   alert is printed and a human approves the (emulated) containment, which is sent to GRC.
+
+Watch the risk move on http://127.0.0.1:8019/dashboard. Flag `--web-only` runs just the web chain
+(skipping api + llm). GRC keeps events in memory: run
+`docker compose restart grc-api` before each repeat run.
 
 ## Telemetry sources (CNC 411) without EVE-NG
 - **Web attacks**: NileCart emits JSON access logs → `parse_web_access` → web-exploitation detector.

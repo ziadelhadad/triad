@@ -110,6 +110,10 @@ def parse_web_access(rec: dict) -> Event:
         action = "logic_abuse"
     elif "promptinject" in note or "internal_token_accepted" in note:
         action = "llm_injection"
+    elif "ssrf" in note:
+        action = "ssrf_attempt"
+    elif "privesc" in note or "admin_access" in note:
+        action = "privesc_attempt"
     return Event(
         ts=_now_from(str(rec["ts"]) if "ts" in rec else None),
         source_type="web", category="web", action=action,

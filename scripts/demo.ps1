@@ -8,8 +8,9 @@
         powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 labup    # start full Docker lab
         powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 down     # stop everything
 
-    'live' requires Docker running and NileCart + GRC up (run 'up' first). Extra options are passed
-    on, e.g. 'live --llm'. 'lab' is pure Python and needs
+    'live' requires Docker running and NileCart + GRC up (run 'up' first). It runs the LLM planner
+    (Groq if LLM_API_KEY is set in .env) then three oracle-verified chains (web, api, llm). Extra
+    options are passed on, e.g. 'live --web-only'. 'lab' is pure Python and needs
     neither Docker nor bash. Requires Python 3.12 and the project deps:
         pip install -r red\requirements.txt -r blue\requirements.txt
 #>
@@ -42,7 +43,7 @@ switch ($Command.ToLower()) {
     default {
         Write-Host "Commands: up | live | lab | labup | down"
         Write-Host "  up    - start NileCart and GRC (Docker)"
-        Write-Host "  live  - run the live Red->Blue->GRC demo (add --llm for the chatbot attack)"
+        Write-Host "  live  - run the live Red->Blue->GRC demo (LLM planner + web/api/llm chains)"
         Write-Host "  lab   - run the three lab scenarios (pure Python, no Docker)"
         Write-Host "  labup - bring up the full Docker lab (Samba AD + telemetry)"
         Write-Host "  down  - stop all containers"
