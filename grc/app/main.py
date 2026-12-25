@@ -328,6 +328,16 @@ def _pdf_to_text(pdf_base64: str) -> str:
         raise HTTPException(status_code=400, detail="could not read the uploaded PDF")
 
 
+@app.get("/api/v1/csirt/escalation")
+def csirt_escalation(severity: str | None = None) -> list[dict] | dict:
+    """CSIRT escalation matrix (who to notify, window, action, next tier). With ?severity=, returns
+    the single row for that severity plus the regulatory breach-notification deadlines."""
+    import sys
+    sys.path.insert(0, str(APP_DIR))
+    import triad_grc.csirt as csirt
+    return csirt.escalation_for(severity) if severity else csirt.escalation_matrix()
+
+
 app.mount("/dashboard/static", StaticFiles(directory=APP_DIR / "dashboard/static"), name="dashboard-static")
 
 
