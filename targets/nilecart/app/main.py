@@ -100,7 +100,7 @@ import os as _os2
 SSRF_CANARY = _os2.getenv("NILECART_SSRF_CANARY", "triadssrf_169254_metadata")
 _INTERNAL_HOSTS = {
     "169.254.169.254": {"service": "cloud-metadata",
-                        "iam": {"role": "nilecart-shop", "secret_key": "AKIA_SYNTHETIC_9F2C",
+                        "iam": {"role": "nilecart-shop", "secret_key": "AKIA_SYNTHETIC_9F2C",  # gitleaks:allow  synthetic demo value, not a real key
                                 "canary": SSRF_CANARY}},
     "nilecart-internal": {"service": "nilecart-internal", "db_dsn": "postgres://nilecart:synthetic@db/nile",
                           "canary": SSRF_CANARY},
