@@ -13,14 +13,16 @@ GRC shows the risk move**. Keep a terminal and the `/dashboard` page open side b
 
 **Before the room:** `docker compose up -d --build` and confirm health; have a second terminal ready.
 On Windows use `powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 up` first.
+GRC keeps events in memory, so run `docker compose restart grc-api` before **every** rehearsal and
+before the real demo. Otherwise the dashboard still holds the last run and will not move to Critical.
 
 | Time | Step | What you run | What you say |
 |---|---|---|---|
-| 0–2 min | **Context (GRC)** | Open `/dashboard`; `curl .../api/v1/assets/profile` | "NileCart is our synthetic enterprise. GRC publishes asset criticality — the payment DB is tier-1. That criticality drives what Red prioritises and how Blue weights alerts." |
-| 2–6 min | **Attack (Red)** | `scripts\demo.ps1 live` (or `python scripts/demo_live.py`) | "The agent runs a real multi-step chain against the live app. Each step is confirmed by a deterministic **oracle** — the LLM plans, it never decides success. Watch it verify XSS by a browser callback, then chain to BOLA." Show the LLM prompt-injection chain too. |
-| 6–9 min | **Detect (Blue)** | the same command prints Blue's alerts; then `scripts\demo.ps1 lab` | "Blue ingested NileCart's log, correlated the attack by `exercise_run_id`, and raised a critical T1190. Here are the three lab scenarios — spray→Kerberoast, ARP+DNS tunnel, SSH→sudo→cron — each with a SHAP-explained alert." |
-| 9–12 min | **Contain (Blue SOAR)** | show the SOAR intent + HITL approval log | "One containment intent dispatches to the right vendor adapter — FortiGate, Cisco, nftables, Samba AD — and a human approves anything touching a tier-1/2 asset." |
-| 12–15 min | **Close loop (GRC)** | refresh `/dashboard`; show risk register | "The verified finding pushed the payment-DB risk to Critical; the recorded containment drops the residual. GRC recomputed it live, and the AAR carries the GDPR 72-hour clock." |
+| 0–2 min | **Context (GRC)** | Open `/dashboard`; `curl .../api/v1/assets/profile` | "NileCart is our synthetic enterprise. GRC publishes asset criticality — the web shop we attack is tier-1. That criticality drives what Red prioritises and how Blue weights alerts." |
+| 2–6 min | **Attack (Red)** | `scripts\demo.ps1 live` (or `python scripts/demo_live.py`) | "The agent runs a real multi-step chain against the live app. Each step is confirmed by a deterministic **oracle** — the LLM plans, it never decides success. Watch it confirm the XSS marker comes back unescaped, bypass the login, read another customer's order (BOLA), and credit the wallet with a negative quantity." Add `--llm` to the command to run the chatbot prompt-injection chain too. When it pauses for an approver, refresh `/dashboard`: the web shop is now Critical. |
+| 6–9 min | **Detect (Blue)** | the same command prints Blue's alerts; then `scripts\demo.ps1 lab` in the second terminal | "Blue ingested NileCart's log, correlated the attack by `exercise_run_id`, and raised a critical T1190. Here are the three lab scenarios — spray→Kerberoast, ARP+DNS tunnel, SSH→sudo→cron — each alert says why it fired." (These are rule and anomaly alerts; SHAP belongs to the ML detector, see `ml_evaluation_report.json`.) |
+| 9–12 min | **Contain (Blue SOAR)** | type the approver's name at the `live` prompt | "The web shop is protected, so nothing is contained until a named person approves. Containment is emulated: this is the exact command we would send. One containment intent dispatches to the right vendor adapter — FortiGate, Cisco, nftables, Samba AD — and a human approves anything touching a tier-1/2 asset." |
+| 12–15 min | **Close loop (GRC)** | refresh `/dashboard`; show risk register and incident | "The verified finding pushed the web-shop risk to Critical; the approved containment drops the residual. GRC recomputed it live, and the AAR line in the terminal carries the GDPR 72-hour deadline." |
 
 If a live run fails, fall back to `scripts\demo.ps1 lab` (pure Python, no Docker) and the committed
 `evaluation_report.json` / `ml_evaluation_report.json` — never stall in silence.
@@ -31,7 +33,8 @@ If a live run fails, fall back to `scripts\demo.ps1 lab` (pure Python, no Docker
 
 ### Zeyad (CNC 418 Red lead — orchestration, oracles, reporting)
 - **"How do you know a finding is real and not hallucinated?"** Every finding is marked verified only
-  when a deterministic oracle returns true: browser callback for XSS, boolean+time inference for SQLi,
+  when a deterministic oracle returns true: browser callback for XSS (the live demo uses a simpler
+  response match on an unescaped marker), boolean+time inference for SQLi,
   OOB hit for SSRF, canary+token for secret leaks, before/after state diff for business-logic abuse.
   The LLM plans; it never judges success. Negative tests prove the oracles reject unprovable attempts.
 - **"What stops the agent attacking something it shouldn't?"** A hard-coded allowlist checked in-process
