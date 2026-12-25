@@ -95,7 +95,7 @@ A control can map to many others. Each mapping stores its rationale and both sou
  "rationale": "PCI-DSS:3.5 and NIST-800-53:SC-13 both address cryptography, encryption; ..."}
 ```
 
-**An unseen document.** We gave the engine a four-section payment regulation that we wrote for this test:
+**An unseen document.** The platform accepts one at `POST /api/v1/compliance/ingest-document` (raw text, or a PDF when `pypdf` is installed), so a reviewer can upload a regulation the system has never seen and get back its requirements, mappings, gaps and conflicts. We gave the engine a four-section payment regulation that we wrote for this test:
 
 | Section of the new document | Strongest matches found |
 |---|---|
@@ -149,6 +149,18 @@ Each candidate has a strategy (mitigate, transfer, avoid or accept), a cost and 
 
 The plan costs 29,000 and removes 21 points. We checked all 32 combinations by brute force and found the same optimum. The two risks left unfunded, on the payment server and the mobile API, are returned as risks to accept.
 
+### Risk acceptance with sign-off
+
+A risk that the budget leaves unfunded is not simply ignored. The platform records an acceptance request, keeps it `pending`, and only a named CISO or Risk Owner may sign it off. Every step is written to an audit trail. These lines are from the joint run:
+
+```
+POST /risk/acceptance            -> RA-0002 status=pending
+POST .../approve (no role)       -> 403 a named CISO or Risk Owner must approve (send approved_by and role)
+POST .../approve (CISO)          -> 200 status=accepted by=Habiba Mahmoud Shehata
+audit trail: requested acceptance (Raneen Mohamed (Risk Owner)) | approved as CISO (Habiba Mahmoud Shehata)
+```
+
+The refusal in the middle is the control working: an approval with no named role is rejected. This covers the course requirement that a person, not the tool, owns the decision to accept a risk.
 
 ## 8. Pillar IV: continuity and post-incident review
 
@@ -177,11 +189,23 @@ The RPO check confirms that a limit is set. It does not yet compare the limit wi
   "Human-in-the-loop sign-off by SOC analyst (test run) before high-impact action", ...],
 "what_to_improve": ["Recovery not yet complete; track MTTR to close the incident"],
 "policy_actions": ["Review controls on asset AST-WEB-SHOP given residual_status=contained"],
-"notification_deadlines": {"GDPR": "2026-12-28T17:16:57.099445Z", "PDPL": "2026-12-28T17:16:57.099445Z"}
+"notification_deadlines": {"GDPR": "2026-12-28T17:32:49.178465Z", "PDPL": "2026-12-28T17:32:49.178465Z"}
 ```
 
 The times are near zero because a script performed the exercise. Both deadlines are 72 hours, as GDPR Article 33 and PDPL Article 7 require. PDPL also requires immediate notice when national security is affected, and notice to the affected people within three working days of the report to the Center. These extra duties are not in the timer yet.
 
+### CSIRT escalation matrix
+
+The platform also serves a fixed escalation matrix at `GET /api/v1/csirt/escalation`, so containment never stalls on "who do I call". Each severity maps to who is paged, how fast, and the next tier. The after-action review and the dashboard both read it.
+
+| Severity | Notify within | Who is paged | Next tier |
+|---|---|---|---|
+| P1 critical | 15 minutes | CISO, Incident Commander, On-call SecOps | Executive crisis team + legal (breach counsel) |
+| P2 high | 1 hour | Incident Commander, On-call SecOps, Asset Owner | CISO if not contained within 4 hours |
+| P3 medium | 4 hours | On-call SecOps, Asset Owner | Incident Commander if scope grows |
+| P4 low | 1 business day | SecOps queue | Re-triage if repeated |
+
+Breach cases add the regulatory clocks on top: 72 hours to the authority under GDPR Article 33 and PDPL Article 7.
 
 ## 9. Integration with Red and Blue
 
@@ -213,7 +237,7 @@ All assets, costs, clauses and incidents are synthetic, and no personal data is 
 
 ## 11. Testing
 
-40 automated tests cover the GRC platform, and 22 more cover the integration, out of 140 for the whole project. All pass. They include both risk methods, valid and invalid recovery targets, the optimizer, the conflict, an unseen document, and storms of duplicate, late and malformed events.
+45 automated tests cover the GRC platform, and 22 more cover the integration, out of 156 for the whole project. All pass. They include both risk methods, valid and invalid recovery targets, the optimizer, the conflict, an unseen document, and storms of duplicate, late and malformed events.
 
 ## 12. Deployment and user guide
 
@@ -225,7 +249,7 @@ curl "http://127.0.0.1:8019/api/v1/mappings?source=GDPR&target=ISO27001"
 python -m pytest grc integration -q
 ```
 
-The dashboard is at `http://127.0.0.1:8019/dashboard`, and the interactive API documentation is at `/docs`. Other endpoints are `/conflicts`, `/spofs`, `/governance/policy-hierarchy`, `/governance/ai-models` and `/governance/sla-audit`, all under `/api/v1`. GRC needs no key. The `.env` file only configures the optional language model.
+The dashboard is at `http://127.0.0.1:8019/dashboard`, and the interactive API documentation is at `/docs`. Other endpoints are `/conflicts`, `/spofs`, `/compliance/ingest-document`, `/risk/acceptance` (and `/approve`), `/csirt/escalation`, `/governance/policy-hierarchy`, `/governance/ai-models` and `/governance/sla-audit`, all under `/api/v1`. GRC needs no key. The `.env` file only configures the optional language model.
 
 ## 13. Division of work
 

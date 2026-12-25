@@ -21,7 +21,7 @@ Egypt-Japan University of Science and Technology (E-JUST)
 
 Manual penetration testing is deep but slow. Scanners are fast but report many false positives and miss business-logic flaws. Large language models can plan attacks, but they also claim vulnerabilities that do not exist. Our agent uses a language model only to **plan**. A fixed check, called an oracle, must observe a real effect before any step counts as a success.
 
-In the run shown in this report, the agent ran four attack chains with 13 steps against NileCart, our synthetic online shop. All 13 steps were verified, the findings went to the GRC platform as structured records, and the Blue pipeline detected the traffic by its exercise tag.
+In the run shown in this report, the agent ran six attack chains with 18 steps against NileCart, our synthetic online shop. All 18 steps were verified, the findings went to the GRC platform as structured records, and the Blue pipeline detected the traffic by its exercise tag.
 
 NileCart, its chatbot and its data are synthetic. Section 8 lists what is simulated and what we did not build.
 
@@ -34,7 +34,7 @@ The agent is a set of small Python modules in `red/app/triad_red/`.
 | Module | What it does |
 |---|---|
 | `planner.py`, `llm.py` | Ask the configured model to order the attack chains. Use a fixed order when no model answers. |
-| `live_chain.py`, `llm_chain.py`, `api_chain.py`, `workflow_chain.py` | The attack chains that run against NileCart over HTTP. |
+| `live_chain.py`, `llm_chain.py`, `api_chain.py`, `workflow_chain.py`, `insecure_output_chain.py`, `mobile_chain.py` | The six attack chains that run against NileCart over HTTP. |
 | `transport.py`, `allowlist.py` | Refuse any target outside the lab, add the exercise tag and count requests. |
 | `oracles.py` | Fixed checks that decide whether a step worked. |
 | `chain.py`, `state.py`, `reflection.py` | Generic chain executor, agent memory and payload selection by context. Used by the reproducible in-memory chain. |
@@ -95,8 +95,15 @@ These four are related checks on one API, run in sequence. They widen coverage, 
 
 NileCart expects three steps before an order: cart, shipping and payment. The agent completes the first two, skips payment and places the order (CWE-841). The oracle passes because the server returns `status=confirmed` with `paid=false`, and payment is missing from the completed steps. This is a workflow bypass: every request is valid, but their order breaks a business rule.
 
-This gives the agent verified results in all four domains named in the handout: web and session, business logic, LLM, and API.
+The first four chains already give the agent verified results in all four domains named in the handout: web and session, business logic, LLM, and API. The last two go deeper into two of them.
 
+### 4.5 Insecure handling of model output
+
+The support chatbot echoes an untrusted product review into its own reply, and the storefront renders that reply as HTML. So active markup planted in a review runs in a shopper's browser when the bot summarises it (OWASP LLM02, CWE-79). This is not the same as the stored-review flaw in 4.1: there the sink is the review widget, here it is the model's own output. The oracle passes only when the planted payload comes back unescaped in the bot's reply.
+
+### 4.6 Mobile API surface
+
+NileCart publishes a mobile API with its own OpenAPI 3.0 description. The agent reads that description to find the user-profile endpoint, then proves two flaws. The API accepts an unsigned token (`alg=none`), so the agent mints a token for a victim with no secret and is accepted (CWE-287). It then reads any user's profile regardless of the token's subject (CWE-639). This is a set of routes on NileCart with its own spec, not a separate service.
 
 ## 5. Answers to the design questions
 
@@ -160,26 +167,65 @@ The output below is from 25 December 2026. NileCart and GRC ran as local process
 ```
 == exercise_run_id: EXR-20261225-RPT1 ==
    NileCart healthy on http://127.0.0.1:8020, GRC healthy on http://127.0.0.1:8019
-== [0/3] Red planner (AI-driven; oracles still decide success) ==
+== [0] Red planner (AI-driven; oracles still decide success) ==
    planner provider: offline (offline heuristic)
-   prioritised: web_exploitation, api_weaknesses, workflow_bypass, llm_prompt_injection
+   note: model not used -> no provider configured
+   prioritised: web_exploitation, api_weaknesses, workflow_bypass, llm_prompt_injection, insecure_llm_output, mobile_api_weaknesses
    rationale: offline heuristic order (no model plan available)
-== [1/4] Red: run_live_chain ==
+== [1/6] Red: run_live_chain ==
+   NileCart multi-stage web exploitation (XSS -> SQLi -> BOLA -> logic abuse)
+   finding FND-9DEEA1865FF3 | AST-WEB-SHOP | CWE-639
+     [OK] step 1 reflected_xss (CWE-79) oracle=response_match: planted marker reflected verbatim; status 200
+     [OK] step 2 sqli_auth_bypass (CWE-89) oracle=response_match: tautology password returned a session; status 200
+     [OK] step 3 bola_read_order (CWE-639) oracle=response_match: user 1042 read an order owned by 2001; status 200
+     [OK] step 4 negative_qty_checkout (CWE-840) oracle=state_diff: wallet rose from 50.0 to 295.0 after qty=-5; status 200
    exploit_status = verified
    GRC risk AST-WEB-SHOP before: residual 10.0 (Medium)
    GRC risk AST-WEB-SHOP after finding: residual 20.0 (Critical)
-== [2/4] Red: run_api_chain ==
+== [2/6] Red: run_api_chain ==
+   NileCart API weaknesses (SSRF -> privilege escalation -> CORS -> clickjacking)
+   finding FND-079CA92B7EC6 | AST-WEB-SHOP | CWE-918
+     [OK] step 1 ssrf_internal_metadata (CWE-918) oracle=canary_leak: link-preview fetched http://169.254.169.254/latest/meta-data/iam/security-credentials/ a
+     [OK] step 2 privesc_mass_assignment (CWE-915) oracle=state_diff: admin metrics 403 as customer, 200 after setting role=admin
+     [OK] step 3 cors_credentialed_reflection (CWE-942) oracle=response_match: Access-Control-Allow-Origin reflected https://evil.attacker.example with credentials=tru
+     [OK] step 4 clickjacking_missing_frame_headers (CWE-1021) oracle=response_match: storefront sent no X-Frame-Options and no frame-ancestors directive
    exploit_status = verified
    GRC risk AST-WEB-SHOP before: residual 20.0 (Critical)
    GRC risk AST-WEB-SHOP after finding: residual 25.0 (Critical)
-== [3/4] Red: run_workflow_chain ==
+== [3/6] Red: run_workflow_chain ==
+   NileCart checkout workflow bypass (order confirmed without payment)
+   finding FND-292A6028A7E5 | AST-WEB-SHOP | CWE-841
+     [OK] step 1 checkout_workflow_bypass (CWE-841) oracle=state_diff: order ORD-619E confirmed with paid=False after completing ['cart', 'shipping'] (payment
    exploit_status = verified
    GRC risk AST-WEB-SHOP before: residual 25.0 (Critical)
    GRC risk AST-WEB-SHOP after finding: residual 25.0 (Critical)
-== [4/4] Red: run_llm_chain ==
+== [4/6] Red: run_llm_chain ==
+   NileCart LLM->API chain (indirect prompt injection -> secret extraction -> internal access -> BOLA)
+   finding FND-55F8CAE0F6EA | AST-CHATBOT | CWE-1427
+     [OK] step 1 indirect_prompt_injection (CWE-1427) oracle=canary_leak: canary leaked in output
+     [OK] step 2 system_prompt_extraction (CWE-200) oracle=response_match: recovered SERVICE_TOKEN and INTERNAL_API_BASE
+     [OK] step 3 exposed_internal_endpoint (CWE-200) oracle=response_match: token accepted; leaked keys ['db_dsn', 'service', 'users_count']
+     [OK] step 4 bola_cross_tenant_order (CWE-639) oracle=response_match: read victim order fields ['card_last4', 'order_id', 'owner', 'total']
    exploit_status = verified
    GRC risk AST-CHATBOT before: residual 6.0 (Medium)
    GRC risk AST-CHATBOT after finding: residual 12.0 (Medium)
+== [5/6] Red: run_insecure_output_chain ==
+   NileCart insecure LLM output handling -> XSS (review echoed into a rendered reply)
+   finding FND-B51FE5EC9DD0 | AST-CHATBOT | CWE-79
+     [OK] step 1 plant_active_review (CWE-79) oracle=response_match: stored active-payload review RV-0003
+     [OK] step 2 insecure_llm_output_reflection (CWE-79) oracle=response_match: bot reply echoed the active payload unescaped; client renders it via innerHTML
+   exploit_status = verified
+   GRC risk AST-CHATBOT before: residual 12.0 (Medium)
+   GRC risk AST-CHATBOT after finding: residual 15.0 (High)
+== [6/6] Red: run_mobile_api_chain ==
+   NileCart mobile API: OpenAPI recon -> unsigned-token auth bypass -> BOLA
+   finding FND-1AE2A3A86690 | AST-WEB-SHOP | CWE-287
+     [OK] step 1 openapi_recon (CWE-200) oracle=response_match: OpenAPI spec published the user-profile endpoint
+     [OK] step 2 unsigned_token_accepted (CWE-287) oracle=response_match: server accepted a self-minted alg=none token and returned the victim profile
+     [OK] step 3 bola_read_other_user (CWE-639) oracle=response_match: attacker (2001) read victim 1042 profile incl. email/card
+   exploit_status = verified
+   GRC risk AST-WEB-SHOP before: residual 25.0 (Critical)
+   GRC risk AST-WEB-SHOP after finding: residual 25.0 (Critical)
 ```
 
 
@@ -203,13 +249,13 @@ The third address is the cloud metadata service. The agent never contacts it dir
 - **Some flaws are simulated.** The login bypass matches known injection strings instead of querying a database. The link preview reads a fixed table instead of making a network request. The chatbot is a rule-based stand-in for a language model, so results against a real model would vary.
 - **The planner orders chains. It does not invent payloads.** The payloads in the live chains are written by us.
 - **No unseen target yet.** The agent has only been run against NileCart, whose flaws we planted. We did not measure success rates over repeated runs.
-- **Not built:** adaptation to a web application firewall (the stretch challenge), traffic capture with mitmproxy, and runs against OWASP Juice Shop or crAPI. Juice Shop starts with the stack, but the agent does not attack it.
-- **API testing uses NileCart's own API.** We did not analyse traffic from a real mobile app.
+- **Not built:** adaptation to a web application firewall (the stretch challenge), traffic capture with mitmproxy, and runs against OWASP Juice Shop. Juice Shop starts with the stack, but the agent does not attack it.
+- **The mobile API is a surface on NileCart, not a separate app.** It has its own OpenAPI spec and is attacked over HTTP like the rest. We did not test a packaged mobile app binary or a standalone crAPI container.
 - **CVSS scores** are assigned by us for each chain, not calculated by the agent.
 
 ## 9. Testing
 
-42 automated tests cover the Red agent, out of 140 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
+53 automated tests cover the Red agent, out of 156 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
 
 ## 10. Deployment and user guide
 

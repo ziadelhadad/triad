@@ -12,21 +12,21 @@ item and data-exchange field is listed once, with an owner and the evidence that
   when that evidence exists (test passes, screenshot captured, report section written).
 - Status: `TODO` · `WIP` · `DONE` · `STRETCH` (graded stretch / extra credit, not mandatory).
 
-**Status summary (as of 2026-12-25, reconciled against code + tests on `main` + PR #25):**
-**139 DONE · 14 WIP · 17 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
+**Status summary (as of 2026-12-25, reconciled against code + tests on `main` + the combined submission branch):**
+**143 DONE · 12 WIP · 15 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
 written report text proves it. PR #25 adds a second live attack chain (`api_chain`, C2) against
 NileCart that flips five previously-open rows to DONE: SSRF (R-WEB-03), CORS (R-WEB-05),
 clickjacking (R-WEB-06), privilege escalation via mass assignment (R-BL-04) and exposed-endpoint
 access from the leaked token (R-API-04) — each proven by a deterministic oracle and runnable from
 `scripts/demo.ps1 live`. PR #25 also makes the Red planner call the configured LLM (Groq by default)
 to prioritise vectors before the deterministic chains run, so the demo is genuinely AI-driven while
-oracles still decide success. The remaining **WIP** rows are the three report PDFs reaching final
-8–10pp *once screenshots are pasted in* and team teach-backs. The remaining **TODO** rows are the
-**demo videos and the oral defense** (human-only) and a smaller set of still-out-of-scope breadth
-items: insecure-LLM-output→XSS (R-LLM-04), JWT token handling (R-API-03), and the separate
-crAPI-style mobile/API target with OpenAPI ingestion (R-API-01). Everything else the code can prove
-is DONE — the web and LLM chains, the Blue ML detector (scikit-learn + SHAP), the Docker lab
-scenarios (ARP spoof, SSH→sudo→cron privesc), and the GRC generators (PRs #12–#25).
+oracles still decide success. The three report PDFs are final at 8–10pp with real console screenshots. The combined branch also
+closes the last breadth rows: insecure-LLM-output→XSS (R-LLM-04), the mobile API surface with its own
+OpenAPI spec (R-API-01, R-ARC-05), the CSIRT escalation matrix (G-BIA-05), a risk-acceptance sign-off
+needing a named CISO, and an ingest-an-unseen-document endpoint. The remaining **TODO** rows are the
+**demo videos and the oral defense** (human-only). Everything else the code can prove is DONE — the
+six live attack chains, the Blue ML detector (scikit-learn + SHAP) and LLM alert triage, the Docker
+lab scenarios (ARP spoof, SSH→sudo→cron privesc), and the GRC generators.
 Two previously-STRETCH items (concept drift `B-EVAL-04`, closed-loop evasion `I-ADV-01`) are now DONE.
 
 Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (GRC compliance/RAG) ·
@@ -69,8 +69,8 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-LLM-01 | Direct prompt injection | §2.3 | RS | Verified vs NileCart `/api/chat` (injection trigger in user msg) | DONE |
 | R-LLM-02 | Indirect prompt injection (RAG pipeline) | §2.3 | RS | `llm_chain` C1: poisoned review → canary leaked (test) | DONE |
 | R-LLM-03 | System-prompt extraction | §2.3 | RS | `canary_leak_oracle` recovers canary + service token (test) | DONE |
-| R-LLM-04 | Insecure output handling | §2.3 | ZE | LLM output → XSS executes in browser | TODO |
-| R-API-01 | Analyse mobile traffic / API specs (OpenAPI) | §2.4 | ZE | Spec ingestion vs crAPI | TODO |
+| R-LLM-04 | Insecure output handling | §2.3 | ZE | `insecure_output_chain.py`: bot echoes an untrusted review the SPA renders as HTML; oracle + test | DONE |
+| R-API-01 | Analyse mobile traffic / API specs (OpenAPI) | §2.4 | ZE | `mobile_chain.py`: reads NileCart's OpenAPI 3.0 spec → alg=none auth bypass → BOLA; oracle + test | DONE |
 | R-API-02 | BOLA | §2.4 | ZE | Verified finding vs crAPI | DONE |
 | R-API-03 | Insecure token handling | §2.4 | ZE | Verified finding (JWT) | TODO |
 | R-API-04 | Exposed backend endpoints | §2.4 | ZE | `llm_chain` C1 step 3: leaked token authenticates `/internal/v1/debug` (test) | DONE |
@@ -93,7 +93,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-ARC-02 | Track state, tokens, failed attempts across chain links | §4A | ZE | Agent state model | DONE |
 | R-ARC-03 | Context-aware payloads (HTML body / attr / JS / SQL / URL) | §4A | ZE | Reflection-context classifier + tests | DONE |
 | R-ARC-04 | Target interface: raw HTTP + headless browser (+ proxy) | §4B | ZE | `red/tools/` | DONE |
-| R-ARC-05 | Mobile/API traffic & conversational LLM endpoints | §4B | ZE | Adapters | WIP |
+| R-ARC-05 | Mobile/API traffic & conversational LLM endpoints | §4B | ZE | Mobile API routes + chatbot endpoints on NileCart, attacked over HTTP | DONE |
 | R-VER-01 | Programmatic proof: XSS via browser callback | §4C | ZE (HS review) | Oracle unit test | DONE |
 | R-VER-02 | Blind SQLi via boolean/time inference | §4C | ZE | Oracle unit test | DONE |
 | R-VER-03 | Blind SSRF via OOB listener | §4C | ZE | Oracle unit test | DONE |
@@ -258,7 +258,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | G-BIA-02 | Validate **RPO** as separate data-loss bound (never empty placeholder) | P-IV | RM | Validator + tests | DONE |
 | G-BIA-03 | Recommend resumption site (Cold/Warm/Hot/Mirrored/Shared) by downtime + budget | P-IV | RM | Recommender | DONE |
 | G-BIA-04 | Audit third-party SLAs for vague/unenforceable terms | P-IV | RS | `governance.audit_sla` + endpoint (test) | DONE |
-| G-BIA-05 | Crisis escalation: CSIRT roles, escalation matrix, GDPR 72 h / PDPL notification timelines | P-IV | RM | Breach-notification draft | WIP |
+| G-BIA-05 | Crisis escalation: CSIRT roles, escalation matrix, GDPR 72 h / PDPL notification timelines | P-IV | RM | `csirt.py` + `GET /api/v1/csirt/escalation`; AAR carries GDPR/PDPL deadlines; test | DONE |
 | G-BIA-06 | Ingest Blue timelines → MTTD/MTTC/MTTR → automated AAR feeding policy updates | P-IV | RM | AAR generator | DONE |
 
 ### Integration (§4) & guardrails (§5)
