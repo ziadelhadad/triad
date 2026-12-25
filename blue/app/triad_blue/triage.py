@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import json
 
-from triad_red.llm import EchoLLM, get_llm
+from triad_red.llm import (EchoLLM, complete_with_diagnostics, describe_llm_error,
+                           get_llm)
 from triad_red.planner import active_provider
 
 # Highest urgency first. P1 must page; P4 is informational.
@@ -48,17 +49,35 @@ def triage_alert(alert, llm=None) -> dict:
     recommended_action}. `priority` is never less urgent than the severity floor."""
     a = _as_dict(alert)
     floor = _floor_priority(a.get("severity", ""))
-    llm = llm or get_llm()
-    summary, action, model_priority, ok = "", "", "", False
-    try:
-        plan = json.loads(llm.complete(_SYSTEM, json.dumps(a)))
-        summary = str(plan.get("summary", "")).strip()
-        action = str(plan.get("recommended_action", "")).strip()
-        model_priority = str(plan.get("priority", "")).strip().upper()
-        ok = bool(summary and action)
-    except Exception:
-        ok = False
-    used_model = ok and not isinstance(llm, EchoLLM)
+    summary, action, model_priority, ok, reason = "", "", "", False, ""
+    if llm is None:
+        # Demo path: call the provider directly so a rejected request shows its HTTP status and the
+        # provider's own error body (redacted), instead of silently falling back with no cause.
+        raw, reason = complete_with_diagnostics(_SYSTEM, json.dumps(a))
+        offline = active_provider() == "offline"
+        try:
+            plan = json.loads(raw) if raw and not reason else {}
+            summary = str(plan.get("summary", "")).strip()
+            action = str(plan.get("recommended_action", "")).strip()
+            model_priority = str(plan.get("priority", "")).strip().upper()
+            ok = bool(summary and action)
+        except Exception:
+            ok = False
+        if not reason and raw and not ok:
+            reason = "reply not readable (model did not return the expected JSON)"
+        used_model = ok and not offline
+    else:
+        # Explicit provider (tests): call it directly, capturing a key-free cause on failure.
+        try:
+            plan = json.loads(llm.complete(_SYSTEM, json.dumps(a)))
+            summary = str(plan.get("summary", "")).strip()
+            action = str(plan.get("recommended_action", "")).strip()
+            model_priority = str(plan.get("priority", "")).strip().upper()
+            ok = bool(summary and action)
+        except Exception as e:
+            reason = f"request rejected ({describe_llm_error(e)})"
+            ok = False
+        used_model = ok and not isinstance(llm, EchoLLM)
     if not ok:
         summary = a.get("explanation", {}).get("summary") or a.get("title", "alert")
         action = _DEFAULT_ACTION.get(floor, "Review and assign to an analyst.")
@@ -70,6 +89,7 @@ def triage_alert(alert, llm=None) -> dict:
         "summary": summary,
         "recommended_action": action,
         "mitre": attack_mapping(a.get("technique_id", "")),
+        "reason": reason or "ok",
     }
 
 

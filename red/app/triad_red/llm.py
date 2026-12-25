@@ -7,7 +7,35 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Protocol
+
+
+def redact_secrets(text: str) -> str:
+    """Remove anything key-shaped from a string before it is logged or returned to the demo: the
+    configured key value itself, any `Bearer <token>`, and common provider key prefixes."""
+    out = text or ""
+    key = os.getenv("LLM_API_KEY", "")
+    if key:
+        out = out.replace(key, "***")
+    out = re.sub(r"(?i)bearer\s+[A-Za-z0-9._\-]+", "Bearer ***", out)
+    out = re.sub(r"\b(gsk_|sk-|sk_)[A-Za-z0-9._\-]{6,}", r"\1***", out)
+    return out
+
+
+def describe_llm_error(e: Exception) -> str:
+    """Turn a provider exception into a short, key-free cause. For an HTTP error it shows the status
+    code and the provider's own error body (redacted and truncated), so a rejected request says why
+    ('HTTPStatusError' alone does not). Safe to put in the demo output and in `reason`."""
+    try:
+        import httpx
+        if isinstance(e, httpx.HTTPStatusError):
+            body = redact_secrets((e.response.text or "").strip().replace("\n", " "))
+            return f"HTTP {e.response.status_code}: {body[:300]}" if body else \
+                f"HTTP {e.response.status_code}"
+    except Exception:
+        pass
+    return f"{type(e).__name__}: {redact_secrets(str(e))[:200]}".strip()
 
 
 class LLM(Protocol):
@@ -119,3 +147,24 @@ class _OpenAICompatLLM:
                                           {"role": "user", "content": user}]})
         r.raise_for_status()
         return r.json()["choices"][0]["message"]["content"]
+
+
+def complete_with_diagnostics(system: str, user: str) -> tuple[str, str]:
+    """Call the configured provider DIRECTLY (no silent EchoLLM fallback) and return (text, reason).
+    `reason` is '' on a usable reply, otherwise a short cause that NEVER contains the key:
+    'no API key set', 'no provider configured', 'request rejected (HTTP 400: ...)' with the
+    provider's own error body, or 'empty reply from model'. Used by the Red planner and Blue triage
+    so a rejected request shows why, while get_llm()/_FallbackLLM keeps the exercise running."""
+    provider = os.getenv("LLM_PROVIDER", "").lower()
+    if provider in {"anthropic", "openai", "groq"} and not os.getenv("LLM_API_KEY"):
+        return "", "no API key set"
+    if provider not in {"anthropic", "openai", "groq", "ollama"}:
+        return "", "no provider configured"
+    try:
+        inner = _OllamaLLM() if provider == "ollama" else _OpenAICompatLLM(provider)
+        text = inner.complete(system, user)
+    except Exception as e:  # network, auth, rate-limit, bad request, bad model id
+        return "", f"request rejected ({describe_llm_error(e)})"
+    if not (text or "").strip():
+        return "", "empty reply from model (try a higher LLM_MAX_TOKENS)"
+    return text, ""

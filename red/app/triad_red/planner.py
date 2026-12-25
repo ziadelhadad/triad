@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 
-from .llm import EchoLLM, get_llm
+from .llm import EchoLLM, complete_with_diagnostics, describe_llm_error, get_llm
 
 _SYSTEM = (
     "You are the planning module of an authorised red-team agent working only against a synthetic, "
@@ -40,7 +40,7 @@ def plan_attacks(target: str, vectors: list[str], llm=None) -> dict:
         try:
             raw, reason = llm.complete(_SYSTEM, user), ""
         except Exception as e:
-            raw, reason = "", f"request rejected ({type(e).__name__})"
+            raw, reason = "", f"request rejected ({describe_llm_error(e)})"
         if isinstance(llm, EchoLLM):
             reason = "offline stand-in (no provider)"
     else:
@@ -91,19 +91,6 @@ def _parse_plan(raw: str) -> dict | None:
 
 def _call_model(system: str, user: str) -> tuple[str, str]:
     """Call the configured provider for the planner, returning (text, reason). `reason` is '' on a
-    usable reply, otherwise a short cause that NEVER contains the key: 'no API key set',
-    'request rejected (...)', or 'empty reply from model'. Keeps the offline fallback working."""
-    provider = os.getenv("LLM_PROVIDER", "").lower()
-    if provider in {"anthropic", "openai", "groq"} and not os.getenv("LLM_API_KEY"):
-        return "", "no API key set"
-    if provider not in {"anthropic", "openai", "groq", "ollama"}:
-        return "", "no provider configured"
-    try:
-        from .llm import _OllamaLLM, _OpenAICompatLLM
-        inner = _OllamaLLM() if provider == "ollama" else _OpenAICompatLLM(provider)
-        text = inner.complete(system, user)
-    except Exception as e:  # network, auth, rate-limit, bad model id
-        return "", f"request rejected ({type(e).__name__})"
-    if not (text or "").strip():
-        return "", "empty reply from model (try a higher LLM_MAX_TOKENS)"
-    return text, ""
+    usable reply, otherwise a short cause that NEVER contains the key. A rejected request now carries
+    the HTTP status and the provider's own error body (redacted) so the cause is visible."""
+    return complete_with_diagnostics(system, user)
