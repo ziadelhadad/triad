@@ -44,3 +44,9 @@ Everything runs from `docker-compose.yml`:
   adapters target the documented FortiOS REST and Cisco CLI interfaces, so pointing them at real
   devices is a configuration change, not a rewrite.
 - Laptop RAM is the constraint: compose profiles (`llm`, `lab`) let members run subsets.
+
+## Update (2026-12-25): as built
+- FortiGate, Cisco and Windows telemetry comes from format-accurate generators
+  (`targets/lab/telemetry/generate.py`). There is no emulated device API.
+- SOAR adapters produce the vendor command but do not send it. Using real devices would still need
+  credentials and a client for each vendor.

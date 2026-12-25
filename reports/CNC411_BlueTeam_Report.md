@@ -255,7 +255,48 @@ The lab network is internal, and nothing in the pipeline connects to a real fire
 
 38 automated tests cover the Blue pipeline, out of 169 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
 
-## 10. Deployment and user guide
+## 10. Architecture decision records
+
+### ADR 1. Simulate the lab in Docker, without EVE-NG
+
+**Context.** The course notice allows EVE-NG for this lab but does not require it, and the team works on laptops. **Decision.** Telemetry comes from format-accurate generators in Docker (repository ADR-0001). **Consequences.** Every result can be repeated with one command. Vendor behaviour beyond the log format is not tested, and containment commands are generated but not sent.
+
+### ADR 2. Keep rules and machine learning side by side
+
+**Context.** Rules explain themselves but miss slow attacks. ML catches those but can learn patterns of our generator. **Decision.** Rules drive the live pipeline. ML is trained and evaluated separately, and both are compared on the same hard dataset. **Consequences.** Live alerts are easy to defend. The live demo does not yet benefit from the better recall of the ML detector.
+
+### ADR 3. Let the language model advise, with a severity floor
+
+**Context.** A model could be wrong, unavailable, or misled by text inside a log. **Decision.** The model writes the summary and next step after a rule has raised the alert. It can raise the priority but not lower it, and a fixed rule takes over if it fails (repository ADR-0002). **Consequences.** The model cannot hide an incident, and triage works offline. An analyst must still judge its wording.
+
+### ADR 4. Require a person for high-impact containment
+
+**Context.** The rules have a false-positive rate of 0.34 on the hard set, so automatic blocking could take down our own services. **Decision.** Any action on a protected asset, and isolating a host or disabling an account on a tier 1 or 2 asset, waits for a named approver. **Consequences.** A false alarm cannot stop a critical service. Real attacks wait for the person too.
+
+## 11. AI FinOps metrics
+
+The pipeline makes **one language-model call per run**, to triage the first alert. Detection and ML run locally. Provider token usage was not logged, so its figures are **estimates, not measurements**.
+
+| Triage call, per run | Expected (estimate) | Ceiling (output cap) | Offline rule (measured) |
+|-----|---------|------|------|
+| Input tokens | about 610 | about 610 | 0 |
+| Output tokens | about 365 (65 visible, 300 assumed reasoning) | 2,048 | 0 |
+| Cost at list price | about 0.0005 USD | about 0.0017 USD | 0 |
+| Latency of the call | about 1 to 4 s | about 5 s | under 0.1 ms |
+
+On Groq's free plan nothing is paid. The client leaves 6.5 s between calls to respect the limit of 10 requests per minute. Triage runs after detection, so this delay adds to MTTC but not to MTTD.
+
+| Local detection, per window (measured) | Mean time | Tokens and cost |
+|---|---|---|
+| Rules and anomaly check | 0.02 ms | None |
+| ML prediction with SHAP explanation | 7.7 ms (95th percentile 8.0 ms) | None |
+| Training on 200 windows, done once | 1.1 s | None |
+
+Measured on the 200 test windows of section 5.3, on our container's CPU.
+
+**Basis of the estimates.** *Input tokens*: the exact prompts of our run on 25 December 2026, counted offline with the `o200k_base` tokenizer, plus about 75 tokens of chat template. *Output tokens*: the visible answer of the keyed run in section 6, plus an **assumed 300 hidden reasoning tokens**. *Ceiling*: the 2,048-token output cap in `llm.py`. *Prices*: Groq's list prices on 25 December 2026, 0.33 USD per million input tokens and 0.71 USD per million output tokens. *Latency*: a published speed of about 500 tokens per second and independent measurements of 1 to 4 seconds to the first answer token. Sources: [Groq model page](https://console.groq.com/docs/model/openai/gpt-oss-120b), [Groq rate limits](https://console.groq.com/docs/rate-limits), [Artificial Analysis](https://artificialanalysis.ai/providers/groq).
+
+## 12. Deployment and user guide
 
 ```bash
 pip install -r red/requirements.txt -r blue/requirements.txt    # add shap for SHAP values
@@ -269,7 +310,7 @@ python -m pytest blue -q
 
 On Windows, `scripts\demo.ps1 lab` and `scripts\demo.ps1 live` run the same steps. The `.env` file holds the optional model settings: `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY`. Incidents can be read back with `curl http://127.0.0.1:8019/api/v1/incidents`.
 
-## 11. Division of work
+## 13. Division of work
 
 Ownership follows our signed team contract of 25 November 2026. Every member must be able to explain the whole project.
 
