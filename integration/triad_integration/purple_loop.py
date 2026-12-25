@@ -71,7 +71,7 @@ def _incident_event(finding_event: dict, *, approver: str) -> dict:
     }
 
 
-def run_purple_loop(*, approver: str = "habiba (SOC lead)") -> PurpleResult:
+def run_purple_loop(*, approver: str = "the on-call SOC lead") -> PurpleResult:
     store = EventStore()
     trace: list[str] = []
 
