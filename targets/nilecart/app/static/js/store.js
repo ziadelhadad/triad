@@ -228,7 +228,10 @@ async function checkout() {
 
 /* ---------- support chat (prompt-injectable on purpose) ---------- */
 function addMsg(text, cls) {
-  const m = document.createElement("div"); m.className = "m " + cls; m.textContent = text;
+  const m = document.createElement("div"); m.className = "m " + cls;
+  // DELIBERATE (OWASP LLM02 insecure output handling / CWE-79): the bot reply is rendered as HTML,
+  // so untrusted review content the model echoes back executes. User messages stay as text.
+  if (cls === "bot") m.innerHTML = text; else m.textContent = text;
   $("#chatLog").append(m); $("#chatLog").scrollTop = 1e9;
 }
 async function sendChat(text) {

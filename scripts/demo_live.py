@@ -33,7 +33,9 @@ def _load_dotenv(path: pathlib.Path) -> None:
     and key are picked up when the demo is launched directly (e.g. demo.ps1 live) and not only inside
     docker compose. Existing environment values win; the key is never printed."""
     try:
-        text = path.read_text(encoding="utf-8")
+        # utf-8-sig strips a BOM, which Windows editors (Notepad) often add and which would
+        # otherwise corrupt the first key name.
+        text = path.read_text(encoding="utf-8-sig")
     except OSError:
         return
     for line in text.splitlines():
@@ -42,7 +44,9 @@ def _load_dotenv(path: pathlib.Path) -> None:
             continue
         key, _, value = line.partition("=")
         key, value = key.strip(), value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
+        # Skip empty values so a blank line like `LLM_API_KEY=` can never clear or shadow a real
+        # key set on an earlier line or already in the environment. First non-empty value wins.
+        if key and value and key not in os.environ:
             os.environ[key] = value
 
 
@@ -103,6 +107,20 @@ def _show_risk(label: str, row: dict) -> None:
     print(f"   GRC risk {row['asset_id']} {label}: residual {row['residual']} ({row['band']})")
 
 
+def _print_finding(finding, as_json: bool) -> None:
+    """Default: a short, defense-friendly line per step. --json: the full finding payload."""
+    if as_json:
+        print(json.dumps(finding.to_payload(), indent=2))
+        return
+    print(f"   {finding.title}")
+    print(f"   finding {finding.finding_id} | {finding.target_asset} | {finding.cwe_id}")
+    for s in finding.steps:
+        mark = "OK" if s.verified else "XX"
+        ev = (s.evidence or "")[:88]
+        print(f"     [{mark}] step {s.step} {s.action} ({s.cwe_id}) "
+              f"oracle={s.oracle}: {ev}")
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -114,6 +132,8 @@ def main(argv: list[str]) -> int:
                     help="also run the chatbot prompt-injection chain (on by default; kept for compatibility)")
     ap.add_argument("--web-only", action="store_true",
                     help="run only the core web chain (skip the API and chatbot chains)")
+    ap.add_argument("--json", action="store_true",
+                    help="print each finding as full JSON (default: one concise line per step)")
     args = ap.parse_args(argv)
     run_id = args.run_id or _run_id()
 
@@ -134,6 +154,8 @@ def main(argv: list[str]) -> int:
     from triad_red.api_chain import run_api_chain
     from triad_red.live_chain import run_live_chain
     from triad_red.workflow_chain import run_workflow_chain
+    from triad_red.insecure_output_chain import run_insecure_output_chain
+    from triad_red.mobile_chain import run_mobile_api_chain
     from triad_red.llm_chain import run_llm_chain
     from triad_red.planner import plan_attacks
 
@@ -142,13 +164,17 @@ def main(argv: list[str]) -> int:
         "api_weaknesses": run_api_chain,
         "workflow_bypass": run_workflow_chain,
         "llm_prompt_injection": run_llm_chain,
+        "insecure_llm_output": run_insecure_output_chain,
+        "mobile_api_weaknesses": run_mobile_api_chain,
     }
     selected = ["web_exploitation"] if args.web_only else list(all_chains)
 
-    print("== [0/3] Red planner (AI-driven; oracles still decide success) ==")
+    print("== [0] Red planner (AI-driven; oracles still decide success) ==")
     plan = plan_attacks("AST-WEB-SHOP NileCart synthetic storefront", selected)
     print(f"   planner provider: {plan['provider']} "
           f"({'model plan' if plan['used_model'] else 'offline heuristic'})")
+    if not plan["used_model"]:
+        print(f"   note: model not used -> {plan['reason']}")
     print(f"   prioritised: {', '.join(plan['prioritised_vectors'])}")
     print(f"   rationale: {plan['rationale']}")
     chains = [all_chains[name] for name in plan["prioritised_vectors"]]
@@ -156,27 +182,41 @@ def main(argv: list[str]) -> int:
     with httpx.Client(base_url=args.grc, timeout=10.0) as grc:
         web = None
         started = time.time()
+        warned_assets: set[str] = set()
+        verified_count = 0
         for i, chain in enumerate(chains, 1):
             print(f"== [{i}/{len(chains)}] Red: {chain.__name__} ==")
             finding = chain(args.base, run_id)
-            print(json.dumps(finding.to_payload(), indent=2))
+            _print_finding(finding, as_json=args.json)
             print(f"   exploit_status = {finding.exploit_status}")
             if not finding.verified:
-                print("!! Chain not verified, so nothing is sent to GRC.")
-                return 1
+                # One chain failing (e.g. leftover state) must not abort the whole demo.
+                print("!! Chain not verified, so nothing is sent to GRC; continuing with the rest.")
+                continue
             row = live_demo.risk_row(grc, finding.target_asset)
-            if row["findings"]:
-                print("!! GRC still holds an earlier run, so the risk may not move as expected.")
-                print("   For a clean run:  docker compose restart grc-api")
+            # Only warn about a stale GRC the FIRST time we touch an asset; later chains of this
+            # same run legitimately find their own findings already there.
+            if row["findings"] and finding.target_asset not in warned_assets:
+                print("!! GRC still holds findings for this asset from an earlier run; "
+                      "for a clean before/after, run: docker compose restart nilecart grc-api")
+            warned_assets.add(finding.target_asset)
             _show_risk("before", row)
             event = finding.to_event()
             try:
                 live_demo.publish(grc, "findings", event)
             except live_demo.GRCRejected as e:
-                print(f"!! {e}")
-                return 1
+                print(f"!! GRC rejected the finding: {e}; continuing with the rest.")
+                continue
+            verified_count += 1
             _show_risk("after finding", live_demo.risk_row(grc, finding.target_asset))
-            web = web or event["payload"]
+            last_payload = event["payload"]
+            if event["payload"].get("domain") == "web_session":
+                web = web or event["payload"]
+        if verified_count == 0:
+            print("!! No chain verified. Try a clean state:  docker compose restart nilecart grc-api")
+            return 1
+        # Prefer the web finding for the incident; fall back to any verified finding.
+        web = web or last_payload
         print(f"   Refresh {args.grc}/dashboard to show the raised risk.")
 
         print("== [2/3] Blue: ingest target log + detect ==")

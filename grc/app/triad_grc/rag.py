@@ -113,7 +113,7 @@ def extract_requirements(document: str, framework_name: str) -> list[Control]:
     for i, unit in enumerate(u.strip() for u in units if u.strip()):
         m = re.match(r"(?:Article|Art\.?|Section|Sec\.?|Clause|Req(?:uirement)?)\s+([\w.]+)",
                      unit, re.IGNORECASE)
-        cid = m.group(1) if m else f"R{i+1}"
+        cid = m.group(1).rstrip(".") if m else f"R{i+1}"
         concepts = sorted({tag for hint, tag in _CONCEPT_HINTS.items() if hint in unit.lower()})
         title = unit.split(".")[0][:80]
         controls.append(Control(framework_name, cid, title, unit, tuple(concepts)))

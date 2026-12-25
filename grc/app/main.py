@@ -55,6 +55,7 @@ ASSETS: dict[str, dict] = {a["asset_id"]: a for a in json.loads(SEED_ASSETS.read
 SEEN_EVENTS: set[str] = set()
 FINDINGS: dict[str, dict] = {}
 INCIDENTS: dict[str, dict] = {}
+RISK_ACCEPTANCES: dict[str, dict] = {}
 
 
 def _errors(v: Draft202012Validator, doc: dict) -> list[str]:
@@ -219,6 +220,122 @@ def sla_audit(body: dict) -> dict:
     sys.path.insert(0, str(APP_DIR))
     import triad_grc.governance as gov
     return gov.audit_sla(str(body.get("clause", "")))
+
+
+@app.post("/api/v1/compliance/ingest-document")
+def ingest_document(body: dict) -> dict:
+    """G-MAP-06/08: ingest an unseen regulatory document (raw ``document`` text, or ``pdf_base64``)
+    and immediately return the extracted requirements, their mappings to a target framework, the
+    coverage gaps, and any cross-framework conflicts. This is the 'upload a document we have never
+    seen' challenge: nothing about the document is known ahead of time."""
+    rag, mapping, _, _ = _grc()
+    framework_name = str(body.get("framework_name") or "UPLOADED").strip()
+    target = str(body.get("target_framework") or "ISO27001").strip()
+    document = body.get("document")
+    if not document and body.get("pdf_base64"):
+        document = _pdf_to_text(str(body["pdf_base64"]))
+    document = str(document or "").strip()
+    if not document:
+        raise HTTPException(status_code=400, detail="provide 'document' text or 'pdf_base64'")
+    reqs = rag.extract_requirements(document, framework_name)
+    if not reqs:
+        raise HTTPException(status_code=422, detail="no requirement units found in the document")
+    store = rag.ControlStore.from_catalogue(CATALOGUE)
+    for c in reqs:
+        store.ingest(c)
+    engine = mapping.MappingEngine(store)
+    mps = []
+    for c in reqs:
+        mps += engine.map_control(c, target)
+    # Conflicts the uploaded document introduces against ANY framework in the corpus
+    # (e.g. an erasure duty here vs a minimum-retention duty elsewhere).
+    confs = [{"source": c.source, "target": c.target, "reason": c.reason,
+              "concepts": list(c.concepts)} for c in engine.conflicts()
+             if c.source.startswith(f"{framework_name}:") or c.target.startswith(f"{framework_name}:")]
+    return {
+        "framework": framework_name,
+        "target_framework": target,
+        "requirements": [{"control_id": c.control_id, "title": c.title,
+                          "concepts": list(c.concepts)} for c in reqs],
+        "mappings": [m.as_dict() for m in mps],
+        "gaps": engine.gaps(framework_name, target),
+        "conflicts": confs,
+    }
+
+
+_RISK_SIGNOFF_ROLES = {"ciso", "risk owner", "risk_owner"}
+
+
+@app.post("/api/v1/risk/acceptance")
+def request_risk_acceptance(body: dict) -> dict:
+    """G-RISK: record a decision to ACCEPT a residual risk. It stays ``pending`` until a named
+    CISO / Risk Owner approves it; every step is written to an audit trail (who, when, what)."""
+    risk_id = str(body.get("risk_id") or "").strip()
+    if not risk_id:
+        raise HTTPException(status_code=400, detail="risk_id is required")
+    requested_by = str(body.get("requested_by") or "unknown").strip()
+    acc_id = f"RA-{len(RISK_ACCEPTANCES)+1:04d}"
+    now = datetime.now(timezone.utc).isoformat()
+    acc = {
+        "acceptance_id": acc_id, "risk_id": risk_id, "status": "pending",
+        "rationale": str(body.get("rationale") or ""), "requested_by": requested_by,
+        "requested_at": now, "approved_by": None, "approved_role": None, "approved_at": None,
+        "audit": [{"at": now, "actor": requested_by, "action": "requested acceptance"}],
+    }
+    RISK_ACCEPTANCES[acc_id] = acc
+    return acc
+
+
+@app.post("/api/v1/risk/acceptance/{acceptance_id}/approve")
+def approve_risk_acceptance(acceptance_id: str, body: dict) -> dict:
+    """Approve a pending acceptance. Only a named CISO / Risk Owner may sign off."""
+    acc = RISK_ACCEPTANCES.get(acceptance_id)
+    if not acc:
+        raise HTTPException(status_code=404, detail="acceptance not found")
+    approver = str(body.get("approved_by") or "").strip()
+    role = str(body.get("role") or "").strip()
+    if not approver or role.lower() not in _RISK_SIGNOFF_ROLES:
+        raise HTTPException(status_code=403,
+                            detail="a named CISO or Risk Owner must approve (send approved_by and role)")
+    if acc["status"] == "accepted":
+        return acc
+    now = datetime.now(timezone.utc).isoformat()
+    acc.update(status="accepted", approved_by=approver, approved_role=role, approved_at=now)
+    acc["audit"].append({"at": now, "actor": approver, "action": f"approved as {role}"})
+    return acc
+
+
+@app.get("/api/v1/risk/acceptances")
+def list_risk_acceptances() -> list[dict]:
+    return list(RISK_ACCEPTANCES.values())
+
+
+def _pdf_to_text(pdf_base64: str) -> str:
+    """Best-effort PDF text extraction for the document-ingest endpoint. Optional dependency."""
+    import base64
+    import io
+    try:
+        from pypdf import PdfReader
+    except Exception:
+        raise HTTPException(status_code=415, detail="PDF ingestion needs pypdf; send 'document' text instead")
+    try:
+        raw = base64.b64decode(pdf_base64)
+        reader = PdfReader(io.BytesIO(raw))
+        return "\n".join((page.extract_text() or "") for page in reader.pages)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=400, detail="could not read the uploaded PDF")
+
+
+@app.get("/api/v1/csirt/escalation")
+def csirt_escalation(severity: str | None = None) -> list[dict] | dict:
+    """CSIRT escalation matrix (who to notify, window, action, next tier). With ?severity=, returns
+    the single row for that severity plus the regulatory breach-notification deadlines."""
+    import sys
+    sys.path.insert(0, str(APP_DIR))
+    import triad_grc.csirt as csirt
+    return csirt.escalation_for(severity) if severity else csirt.escalation_matrix()
 
 
 app.mount("/dashboard/static", StaticFiles(directory=APP_DIR / "dashboard/static"), name="dashboard-static")
