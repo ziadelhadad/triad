@@ -104,8 +104,10 @@ If a live run fails, fall back to `scripts\demo.ps1 lab` (pure Python, no Docker
 
 ## Part 3 — Chaos-test / curveball questions (the whole team)
 
-- **"Disconnect the LLM API — does it still work?"** Yes. No key → deterministic `EchoLLM` fallback;
-  the oracles and chain are what we defend, not model cleverness.
+- **"Disconnect the LLM API — does it still work?"** Yes. With a key the Red planner and the Blue triage
+  call Groq (`openai/gpt-oss-120b`) — confirmed live on 25 December, the model ordered the chains and
+  wrote the alert triage. With no key both fall back to the deterministic `EchoLLM`. Either way the
+  oracles and chain are what we defend, not model cleverness.
 - **"Feed it a brand-new framework / log format."** Unseen regulation → ingested and mapped on the spot;
   a new log source needs one parser, a new firewall needs one SOAR adapter — neither touches detection.
 - **"Make the detector fire a false positive."** Attack-shaped benign traffic (helpdesk reset storm,

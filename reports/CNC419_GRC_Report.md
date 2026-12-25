@@ -237,7 +237,7 @@ All assets, costs, clauses and incidents are synthetic, and no personal data is 
 
 ## 11. Testing
 
-45 automated tests cover the GRC platform, and 22 more cover the integration, out of 160 for the whole project. All pass. They include both risk methods, valid and invalid recovery targets, the optimizer, the conflict, an unseen document, and storms of duplicate, late and malformed events.
+45 automated tests cover the GRC platform, and 22 more cover the integration, out of 169 for the whole project. All pass. They include both risk methods, valid and invalid recovery targets, the optimizer, the conflict, an unseen document, and storms of duplicate, late and malformed events.
 
 ## 12. Deployment and user guide
 

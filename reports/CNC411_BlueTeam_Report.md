@@ -92,7 +92,7 @@ Data flows in one direction: vendor log, parser, unified event, detector, explai
 
 **Dataset.** `dataset.py` generates labeled windows of benign and malicious activity across Windows and Linux. A fixed seed makes every number in section 5 repeatable.
 
-**Triage with a language model.** `triage.py` gives the model one alert with its evidence and asks for a priority, a one-sentence summary and a next step. The model may raise the priority but never lower it below the level set by the alert's severity, so a critical alert is always P1. Without a key, or if the model fails, a fixed rule fills the same fields. The captured run in section 6 used this offline rule. ATT&CK technique IDs come from the detection rules, not from the model, and the triage also maps that technique to its ATT&CK tactic (for example T1190 to Initial Access), shown on the triage line in section 6.
+**Triage with a language model.** `triage.py` gives the model one alert with its evidence and asks for a priority, a one-sentence summary and a next step. The model may raise the priority but never lower it below the level set by the alert's severity, so a critical alert is always P1. Without a key, or if the model fails, a fixed rule fills the same fields. Our container run in section 6 used this offline rule; with a key the model writes them, as the keyed run quoted in section 6 shows. ATT&CK technique IDs come from the detection rules, not from the model, and the triage also maps that technique to its ATT&CK tactic (for example T1190 to Initial Access), shown on the triage line in section 6.
 
 **Avoiding self-inflicted denial of service.** The operating threshold is chosen by F1-score among points with a false-positive rate under a cap of 0.10. If no useful point meets the cap, the evaluation reports the real rate instead of hiding it. That happens for the rules in section 5.
 
@@ -226,6 +226,16 @@ This is the Blue part of the joint run on 25 December 2026. NileCart and GRC ran
    AAR INC-2A110E59157E: GDPR notification deadline 2026-12-28T17:52:43.915270Z
 ```
 
+**With the Groq key set.** On a team machine with a key (run EXR-20261225-GA7K, 25 December), the triage was written by `openai/gpt-oss-120b`. The source IP is the Docker bridge address because the agent ran inside the lab network:
+
+```
+AI triage (groq/model): P1 — Critical: 172.24.0.1 executed eight distinct web-app attack classes against NileCart, including BOLA, SQLi auth bypass, SSRF, privilege escalation, and XSS.
+   ATT&CK: T1190 Exploit Public-Facing Application (Initial Access)
+   recommended: Block the offending IP and initiate web-application incident response.
+```
+
+The severity floor still applies, so the model could not have made this less urgent than P1.
+
 Both timings in this run are about 0.1 seconds. They measure a script that detects right after the attack ends with the approver's name already supplied. They do not represent a human response time. No recovery step was performed, so MTTR is empty and not reported as zero.
 
 ## 7. Safety limits
@@ -243,7 +253,7 @@ The lab network is internal, and nothing in the pipeline connects to a real fire
 
 ## 9. Testing
 
-37 automated tests cover the Blue pipeline, out of 160 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
+38 automated tests cover the Blue pipeline, out of 169 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
 
 ## 10. Deployment and user guide
 

@@ -162,7 +162,7 @@ Every request carries `X-Exercise-Run-ID`. A finding contains all the fields in 
 
 ## 6. Execution evidence
 
-The output below is from 25 December 2026. NileCart and GRC ran as local processes, and `scripts/demo_live.py` drove the full loop. Step JSON is left out. No model key was set, so the planner used its offline order.
+The output below is from a run in our container on 25 December 2026, with no model key set, so the planner used its built-in order. `scripts/demo_live.py` drove the full loop and the per-step JSON is left out. The step evidence is the same whatever the order, because a fixed oracle decides each step.
 
 ```
 == exercise_run_id: EXR-20261225-RPT1 ==
@@ -228,6 +228,15 @@ The output below is from 25 December 2026. NileCart and GRC ran as local process
    GRC risk AST-WEB-SHOP after finding: residual 25.0 (Critical)
 ```
 
+**With the Groq key set.** On a team machine with a Groq key in `.env` (run EXR-20261225-GA7K, 25 December), the same demo was genuinely AI-driven: the planner called `openai/gpt-oss-120b`, which returned its own order and reason.
+
+```
+planner provider: groq (model openai/gpt-oss-120b) (model plan)
+prioritised: web_exploitation, api_weaknesses, mobile_api_weaknesses, workflow_bypass, llm_prompt_injection, insecure_llm_output
+rationale: Direct web and API attacks are most effective against a synthetic storefront, with mobile APIs next, followed by workflow and LLM-related vectors.
+```
+
+All six chains still verified and the risk moved exactly as above. The model only orders the chains; the oracles still decide success, so the outcome does not change when the order does. An earlier keyed run chose a slightly different order, which is expected.
 
 The web shop's risk moved from 10 to 20 after the first verified chain and to 25 after the second. The third could not raise it further because 25 is the top of the scale. It fell to 2.5 after containment.
 
@@ -255,7 +264,7 @@ The third address is the cloud metadata service. The agent never contacts it dir
 
 ## 9. Testing
 
-56 automated tests cover the Red agent, out of 160 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
+64 automated tests cover the Red agent, out of 169 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
 
 ## 10. Deployment and user guide
 
