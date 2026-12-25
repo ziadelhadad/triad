@@ -133,12 +133,14 @@ def main(argv: list[str]) -> int:
     from triad_integration import live_demo
     from triad_red.api_chain import run_api_chain
     from triad_red.live_chain import run_live_chain
+    from triad_red.workflow_chain import run_workflow_chain
     from triad_red.llm_chain import run_llm_chain
     from triad_red.planner import plan_attacks
 
     all_chains = {
         "web_exploitation": run_live_chain,
         "api_weaknesses": run_api_chain,
+        "workflow_bypass": run_workflow_chain,
         "llm_prompt_injection": run_llm_chain,
     }
     selected = ["web_exploitation"] if args.web_only else list(all_chains)
@@ -154,8 +156,8 @@ def main(argv: list[str]) -> int:
     with httpx.Client(base_url=args.grc, timeout=10.0) as grc:
         web = None
         started = time.time()
-        for chain in chains:
-            print(f"== [1/3] Red: {chain.__name__} ==")
+        for i, chain in enumerate(chains, 1):
+            print(f"== [{i}/{len(chains)}] Red: {chain.__name__} ==")
             finding = chain(args.base, run_id)
             print(json.dumps(finding.to_payload(), indent=2))
             print(f"   exploit_status = {finding.exploit_status}")
@@ -188,6 +190,13 @@ def main(argv: list[str]) -> int:
             print("!! Blue raised no alert.")
             return 1
         detected = time.time()
+
+        from triad_blue.triage import triage_alert
+        tri = triage_alert(alerts[0])
+        print(f"   AI triage ({tri['provider']}"
+              f"{'/model' if tri['used_model'] else '/offline'}): "
+              f"{tri['priority']} — {tri['summary']}")
+        print(f"      recommended: {tri['recommended_action']}")
 
         print("== [3/3] Blue SOAR: contain with human approval, then GRC closes the loop ==")
         alert, asset = alerts[0], live_demo.asset_profile(grc, web["target_asset"])

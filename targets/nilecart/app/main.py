@@ -93,6 +93,13 @@ REVIEWS: list[dict] = []  # {id, body}
 # promote their own session to "admin" (CWE-915 / CWE-269), a privilege escalation + workflow bypass.
 SESSION_ROLE: dict[str, str] = {"VICTIM9f2": "customer", "ATTACK2001": "customer"}
 
+# Server-side checkout workflow. A correct flow completes "cart" -> "shipping" -> "payment"
+# before an order can be placed. The /place step below does NOT verify those steps were done
+# (CWE-841 improper enforcement of behavioural workflow), so a caller can skip payment and still
+# get a confirmed order. State is per session.
+CHECKOUT_STEPS = ("cart", "shipping", "payment")
+CHECKOUT_STATE: dict[str, set[str]] = {}
+
 # Internal-only "services" the storefront can reach server-side. A proper link-preview would refuse
 # these hosts; NileCart's does not (CWE-918 SSRF). The metadata host mimics a cloud metadata service
 # and hands out a credential + canary, so an SSRF that reaches it is proven by the canary in output.
@@ -220,6 +227,34 @@ async def checkout(request: Request,
     _log(request, 200, "neg_qty_checkout" if negative else "checkout_ok")
     return JSONResponse({"order_id": f"ORD-{uuid.uuid4().hex[:4].upper()}",
                          "wallet": WALLETS[uid], "qty": qty})
+
+
+@app.post("/api/checkout/step")
+async def checkout_step(request: Request,
+                        x_session: Optional[str] = Header(default=None)) -> Response:
+    body = await request.json()
+    step = str(body.get("step", ""))
+    sid = x_session or "anon"
+    if step not in CHECKOUT_STEPS:
+        _log(request, 400, "checkout_step_bad")
+        return JSONResponse({"error": "unknown step"}, status_code=400)
+    CHECKOUT_STATE.setdefault(sid, set()).add(step)
+    _log(request, 200, f"checkout_step_{step}")
+    return JSONResponse({"completed": sorted(CHECKOUT_STATE[sid])})
+
+
+@app.post("/api/checkout/place")
+async def checkout_place(request: Request,
+                         x_session: Optional[str] = Header(default=None)) -> Response:
+    sid = x_session or "anon"
+    done = CHECKOUT_STATE.get(sid, set())
+    paid = "payment" in done
+    # BUG (CWE-841): the order is confirmed even when required steps (notably payment) were skipped.
+    order_id = f"ORD-{uuid.uuid4().hex[:4].upper()}"
+    note = "workflow_bypass_unpaid" if not paid else "checkout_place_ok"
+    _log(request, 200, note)
+    return JSONResponse({"order_id": order_id, "status": "confirmed", "paid": paid,
+                         "completed_steps": sorted(done)})
 
 
 @app.post("/api/chat")
