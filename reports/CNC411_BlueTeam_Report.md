@@ -92,7 +92,7 @@ Data flows in one direction: vendor log, parser, unified event, detector, explai
 
 **Dataset.** `dataset.py` generates labeled windows of benign and malicious activity across Windows and Linux. A fixed seed makes every number in section 5 repeatable.
 
-**Triage with a language model.** `triage.py` gives the model one alert with its evidence and asks for a priority, a one-sentence summary and a next step. The model may raise the priority but never lower it below the level set by the alert's severity, so a critical alert is always P1. Without a key, or if the model fails, a fixed rule fills the same fields. The captured run in section 6 used this offline rule. ATT&CK technique IDs come from the detection rules, not from the model.
+**Triage with a language model.** `triage.py` gives the model one alert with its evidence and asks for a priority, a one-sentence summary and a next step. The model may raise the priority but never lower it below the level set by the alert's severity, so a critical alert is always P1. Without a key, or if the model fails, a fixed rule fills the same fields. The captured run in section 6 used this offline rule. ATT&CK technique IDs come from the detection rules, not from the model, and the triage also maps that technique to its ATT&CK tactic (for example T1190 to Initial Access), shown on the triage line in section 6.
 
 **Avoiding self-inflicted denial of service.** The operating threshold is chosen by F1-score among points with a false-positive rate under a cap of 0.10. If no useful point meets the cap, the evaluation reports the real rate instead of hiding it. That happens for the rules in section 5.
 
@@ -217,12 +217,13 @@ This is the Blue part of the joint run on 25 December 2026. NileCart and GRC ran
    ingested 24 web events for EXR-20261225-RPT1
    ALERT RULE-WEBATTACK-01 [critical] T1190 conf=0.97: 127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261225-RPT1)
    AI triage (offline/offline): P1 — 127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261225-RPT1)
+      ATT&CK: T1190 Exploit Public-Facing Application (Initial Access)
       recommended: Page on-call now; isolate the affected asset and preserve evidence.
 == [3/3] Blue SOAR: contain with human approval, then GRC closes the loop ==
    SOAR executed via fortigate, approved by SOC analyst (test run)
    emulated command: POST /api/v2/cmdb/firewall/address {name:block_127.0.0.1}; policy deny
    GRC risk AST-WEB-SHOP after incident: residual 2.5 (Low)
-   AAR INC-3E9D91B1EB32: GDPR notification deadline 2026-12-28T17:32:30.759595Z
+   AAR INC-9870BB5925B2: GDPR notification deadline 2026-12-28T17:46:22.284269Z
 ```
 
 Both timings in this run are about 0.1 seconds. They measure a script that detects right after the attack ends with the approver's name already supplied. They do not represent a human response time. No recovery step was performed, so MTTR is empty and not reported as zero.
@@ -242,7 +243,7 @@ The lab network is internal, and nothing in the pipeline connects to a real fire
 
 ## 9. Testing
 
-36 automated tests cover the Blue pipeline, out of 156 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
+37 automated tests cover the Blue pipeline, out of 157 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
 
 ## 10. Deployment and user guide
 

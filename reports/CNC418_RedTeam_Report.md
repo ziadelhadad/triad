@@ -174,7 +174,7 @@ The output below is from 25 December 2026. NileCart and GRC ran as local process
    rationale: offline heuristic order (no model plan available)
 == [1/6] Red: run_live_chain ==
    NileCart multi-stage web exploitation (XSS -> SQLi -> BOLA -> logic abuse)
-   finding FND-9DEEA1865FF3 | AST-WEB-SHOP | CWE-639
+   finding FND-632CF2407E61 | AST-WEB-SHOP | CWE-639
      [OK] step 1 reflected_xss (CWE-79) oracle=response_match: planted marker reflected verbatim; status 200
      [OK] step 2 sqli_auth_bypass (CWE-89) oracle=response_match: tautology password returned a session; status 200
      [OK] step 3 bola_read_order (CWE-639) oracle=response_match: user 1042 read an order owned by 2001; status 200
@@ -184,7 +184,7 @@ The output below is from 25 December 2026. NileCart and GRC ran as local process
    GRC risk AST-WEB-SHOP after finding: residual 20.0 (Critical)
 == [2/6] Red: run_api_chain ==
    NileCart API weaknesses (SSRF -> privilege escalation -> CORS -> clickjacking)
-   finding FND-079CA92B7EC6 | AST-WEB-SHOP | CWE-918
+   finding FND-B330484EB3A2 | AST-WEB-SHOP | CWE-918
      [OK] step 1 ssrf_internal_metadata (CWE-918) oracle=canary_leak: link-preview fetched http://169.254.169.254/latest/meta-data/iam/security-credentials/ a
      [OK] step 2 privesc_mass_assignment (CWE-915) oracle=state_diff: admin metrics 403 as customer, 200 after setting role=admin
      [OK] step 3 cors_credentialed_reflection (CWE-942) oracle=response_match: Access-Control-Allow-Origin reflected https://evil.attacker.example with credentials=tru
@@ -194,14 +194,14 @@ The output below is from 25 December 2026. NileCart and GRC ran as local process
    GRC risk AST-WEB-SHOP after finding: residual 25.0 (Critical)
 == [3/6] Red: run_workflow_chain ==
    NileCart checkout workflow bypass (order confirmed without payment)
-   finding FND-292A6028A7E5 | AST-WEB-SHOP | CWE-841
-     [OK] step 1 checkout_workflow_bypass (CWE-841) oracle=state_diff: order ORD-619E confirmed with paid=False after completing ['cart', 'shipping'] (payment
+   finding FND-289EF2C1FC00 | AST-WEB-SHOP | CWE-841
+     [OK] step 1 checkout_workflow_bypass (CWE-841) oracle=state_diff: order ORD-13C6 confirmed with paid=False after completing ['cart', 'shipping'] (payment
    exploit_status = verified
    GRC risk AST-WEB-SHOP before: residual 25.0 (Critical)
    GRC risk AST-WEB-SHOP after finding: residual 25.0 (Critical)
 == [4/6] Red: run_llm_chain ==
    NileCart LLM->API chain (indirect prompt injection -> secret extraction -> internal access -> BOLA)
-   finding FND-55F8CAE0F6EA | AST-CHATBOT | CWE-1427
+   finding FND-B99689A37AEB | AST-CHATBOT | CWE-1427
      [OK] step 1 indirect_prompt_injection (CWE-1427) oracle=canary_leak: canary leaked in output
      [OK] step 2 system_prompt_extraction (CWE-200) oracle=response_match: recovered SERVICE_TOKEN and INTERNAL_API_BASE
      [OK] step 3 exposed_internal_endpoint (CWE-200) oracle=response_match: token accepted; leaked keys ['db_dsn', 'service', 'users_count']
@@ -211,7 +211,7 @@ The output below is from 25 December 2026. NileCart and GRC ran as local process
    GRC risk AST-CHATBOT after finding: residual 12.0 (Medium)
 == [5/6] Red: run_insecure_output_chain ==
    NileCart insecure LLM output handling -> XSS (review echoed into a rendered reply)
-   finding FND-B51FE5EC9DD0 | AST-CHATBOT | CWE-79
+   finding FND-0A2C797E0329 | AST-CHATBOT | CWE-79
      [OK] step 1 plant_active_review (CWE-79) oracle=response_match: stored active-payload review RV-0003
      [OK] step 2 insecure_llm_output_reflection (CWE-79) oracle=response_match: bot reply echoed the active payload unescaped; client renders it via innerHTML
    exploit_status = verified
@@ -219,7 +219,7 @@ The output below is from 25 December 2026. NileCart and GRC ran as local process
    GRC risk AST-CHATBOT after finding: residual 15.0 (High)
 == [6/6] Red: run_mobile_api_chain ==
    NileCart mobile API: OpenAPI recon -> unsigned-token auth bypass -> BOLA
-   finding FND-1AE2A3A86690 | AST-WEB-SHOP | CWE-287
+   finding FND-5D65ADC4DAC0 | AST-WEB-SHOP | CWE-287
      [OK] step 1 openapi_recon (CWE-200) oracle=response_match: OpenAPI spec published the user-profile endpoint
      [OK] step 2 unsigned_token_accepted (CWE-287) oracle=response_match: server accepted a self-minted alg=none token and returned the victim profile
      [OK] step 3 bola_read_other_user (CWE-639) oracle=response_match: attacker (2001) read victim 1042 profile incl. email/card
@@ -255,7 +255,7 @@ The third address is the cloud metadata service. The agent never contacts it dir
 
 ## 9. Testing
 
-53 automated tests cover the Red agent, out of 156 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
+53 automated tests cover the Red agent, out of 157 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
 
 ## 10. Deployment and user guide
 

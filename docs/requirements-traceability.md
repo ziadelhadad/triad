@@ -13,7 +13,7 @@ item and data-exchange field is listed once, with an owner and the evidence that
 - Status: `TODO` · `WIP` · `DONE` · `STRETCH` (graded stretch / extra credit, not mandatory).
 
 **Status summary (as of 2026-12-25, reconciled against code + tests on `main` + the combined submission branch):**
-**143 DONE · 12 WIP · 15 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
+**148 DONE · 9 WIP · 13 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
 written report text proves it. PR #25 adds a second live attack chain (`api_chain`, C2) against
 NileCart that flips five previously-open rows to DONE: SSRF (R-WEB-03), CORS (R-WEB-05),
 clickjacking (R-WEB-06), privilege escalation via mass assignment (R-BL-04) and exposed-endpoint
@@ -64,7 +64,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-WEB-06 | Clickjacking | §2.1 | ZE | `api_chain` C2 step 4: missing X-Frame-Options/frame-ancestors, header oracle (test) | DONE |
 | R-BL-01 | IDOR | §2.2 | ZE | Verified finding | DONE |
 | R-BL-02 | Parameter tampering | §2.2 | ZE | Verified finding (e.g. negative quantity) | DONE |
-| R-BL-03 | Workflow bypass | §2.2 | ZE | Verified finding (coupon stacking / checkout skip) | TODO |
+| R-BL-03 | Workflow bypass | §2.2 | ZE | `workflow_chain.py`: order confirmed with paid=false (CWE-841), state-diff oracle + test | DONE |
 | R-BL-04 | Privilege escalation | §2.2 | ZE | `api_chain` C2 step 2: mass-assignment role=admin, real 403→200 state-diff oracle (test) | DONE |
 | R-LLM-01 | Direct prompt injection | §2.3 | RS | Verified vs NileCart `/api/chat` (injection trigger in user msg) | DONE |
 | R-LLM-02 | Indirect prompt injection (RAG pipeline) | §2.3 | RS | `llm_chain` C1: poisoned review → canary leaked (test) | DONE |
@@ -72,7 +72,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-LLM-04 | Insecure output handling | §2.3 | ZE | `insecure_output_chain.py`: bot echoes an untrusted review the SPA renders as HTML; oracle + test | DONE |
 | R-API-01 | Analyse mobile traffic / API specs (OpenAPI) | §2.4 | ZE | `mobile_chain.py`: reads NileCart's OpenAPI 3.0 spec → alg=none auth bypass → BOLA; oracle + test | DONE |
 | R-API-02 | BOLA | §2.4 | ZE | Verified finding vs crAPI | DONE |
-| R-API-03 | Insecure token handling | §2.4 | ZE | Verified finding (JWT) | TODO |
+| R-API-03 | Insecure token handling | §2.4 | ZE | `mobile_chain.py`: self-minted alg=none token accepted (CWE-287), oracle + test | DONE |
 | R-API-04 | Exposed backend endpoints | §2.4 | ZE | `llm_chain` C1 step 3: leaked token authenticates `/internal/v1/debug` (test) | DONE |
 | R-CORE-01 | Not a wrapper around CLI scanners; shows intelligence & adaptability | §2; rubric 30% | ZE | Agent code + planner traces | DONE |
 
@@ -149,7 +149,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | B-TEL-05 | Linux telemetry (auth, syslog, auditd) | §2.1 | HS | Parser + tests | DONE |
 | B-TEL-06 | Unified log schema | §4A | HS | `integration/schemas/telemetry_event` | DONE |
 | B-DET-01 | ML/LLM anomaly detection across platforms | §2.2 | HS (ZE review) | `ml.py` IsolationForest + RandomForest; confusion-matrix eval | DONE |
-| B-DET-02 | Automated alert contextualisation | §2.2 | HS | LLM triage output | WIP |
+| B-DET-02 | Automated alert contextualisation | §2.2 | HS | `triage.py`: summary + priority + next step per alert (Groq or offline), severity floor; test | DONE |
 | B-SOAR-01 | Vendor-neutral playbooks (one decision → many vendors) | §2.3, §4C | KE / HS | Adapter interface + FortiGate & Cisco adapters | DONE |
 | B-SOAR-02 | Auto-containment for low-impact actions without human | §2.3 | KE | Playbook test | DONE |
 | B-SIM-01 | ≥ 3 distinct multi-stage attacks: network, Windows/AD, Linux | §2.4; rubric 15% | HS / KE | `blue/attacks/` scripts + demo | DONE |
@@ -174,7 +174,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | B-ARC-02 | Endpoint performance & stealthy persistence/priv-esc coverage | §4A | HS | Report | DONE |
 | B-ARC-03 | ML vs deterministic rules split, justified | §4B | HS | Hybrid engine + report | DONE |
 | B-ARC-04 | Dataset curation: balanced benign vs malicious | §4B | HS | Generator + stats | DONE |
-| B-ARC-05 | LLM/RAG triage mapping alerts to MITRE ATT&CK | §4B | HS | Triage output | WIP |
+| B-ARC-05 | LLM/RAG triage mapping alerts to MITRE ATT&CK | §4B | HS | `triage.py` maps technique to ATT&CK technique+tactic, printed on the demo triage line; test | DONE |
 | B-ARC-06 | FP / self-DoS thresholds (precision, recall, FPR) | §4B | HS | Config + report | DONE |
 | B-ARC-07 | OS-specific containment (Windows/AD vs Linux) | §4C | KE | Adapters | DONE |
 | B-ARC-08 | Human-in-the-loop approval for high-impact actions on high-criticality assets, explanation shown at approval | §4C | KE | Approval UI/API | DONE |
@@ -303,7 +303,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | I-FAIL-01 | Safe under service interruption, API failure, stale assets, duplicates, bad timestamps, partial availability | §4; 15% | KE | Failure-injection suite | DONE |
 | I-ADV-01 | Closed-loop round: Red evades Blue, Blue detects/contains, GRC updates live | §4 | ZE / HS | Demo | DONE |
 | I-AI-01 | Explain model selection, prompts, context sources, evaluation, failure modes | §5 | ALL | `docs/ai-components.md` | DONE |
-| I-DEMO-01 | One continuous 5-step Purple scenario (GRC → Red → Blue → GRC → trace) | §7 | ALL | Demo script + recording | WIP |
+| I-DEMO-01 | One continuous 5-step Purple scenario (GRC → Red → Blue → GRC → trace) | §7 | ALL | `scripts/demo_live.py` runs the full loop end to end; recording stays team | DONE |
 | I-EVD-01 | Integrated architecture & data-flow diagram | §9 | KE | `docs/architecture.md` | DONE |
 | I-EVD-02 | API contracts, example requests/responses, identifiers, event lifecycle | §9 | KE | `integration/` | DONE |
 | I-EVD-03 | Reproducible E2E scenario with timestamps & correlated records | §9 | KE | Exported run bundle | DONE |
