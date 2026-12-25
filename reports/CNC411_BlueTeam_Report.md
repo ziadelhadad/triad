@@ -41,6 +41,7 @@ Data flows in one direction: vendor log, parser, unified event, detector, explai
 | `detect.py` | Six rules and one statistical anomaly check, each with an explanation |
 | `ml.py` | Isolation Forest and Random Forest over 12 features, with SHAP attributions |
 | `dataset.py`, `evaluate.py` | Labeled dataset, confusion matrix and threshold sweep |
+| `triage.py` | Priority, summary and next step for the analyst, from a language model or a fixed rule |
 | `drift.py` | Modified attacks that the detector was not tuned for |
 | `soar.py` | One containment decision, five vendor adapters, approval gate and audit log |
 
@@ -52,6 +53,7 @@ Data flows in one direction: vendor log, parser, unified event, detector, explai
 |---|---|
 | Language and API | Python 3.12, FastAPI |
 | Machine learning | scikit-learn (Isolation Forest, Random Forest), SHAP |
+| Alert triage | Groq, `openai/gpt-oss-120b`, optional, with an offline rule |
 | Log formats parsed | FortiGate, Cisco ASA, Suricata, Windows Security, Linux auth, auditd, NileCart web log |
 | Lab | Docker Compose with an isolated network |
 
@@ -90,7 +92,7 @@ Data flows in one direction: vendor log, parser, unified event, detector, explai
 
 **Dataset.** `dataset.py` generates labeled windows of benign and malicious activity across Windows and Linux. A fixed seed makes every number in section 5 repeatable.
 
-<!--TRIAGE-->
+**Triage with a language model.** `triage.py` gives the model one alert with its evidence and asks for a priority, a one-sentence summary and a next step. The model may raise the priority but never lower it below the level set by the alert's severity, so a critical alert is always P1. Without a key, or if the model fails, a fixed rule fills the same fields. The captured run in section 6 used this offline rule. ATT&CK technique IDs come from the detection rules, not from the model.
 
 **Avoiding self-inflicted denial of service.** The operating threshold is chosen by F1-score among points with a false-positive rate under a cap of 0.10. If no useful point meets the cap, the evaluation reports the real rate instead of hiding it. That happens for the rules in section 5.
 
@@ -119,7 +121,24 @@ Here `executed` means that the decision passed the policy gate and the vendor co
 Scenario events are generated in vendor formats and pass through the same parsers as any other log. This is the output of `scripts/run_lab_scenarios.py`:
 
 ```
-{{LAB}}
+== exercise_run_id: EXR-LAB-DEMO ==
+
+S1 — Network: ARP poisoning + DNS tunnelling
+  ingested 21 normalized events
+  ALERT ANOM-DNS-ENTROPY-01 [high] T1071.004 conf=0.8: 10.50.30.9: mean subdomain entropy 3.61 bits over 14 queries
+  ALERT RULE-ARPSPOOF-01 [high] T1557.002 conf=0.9: ARP MAC conflicts from 10.50.66.20 followed by long-label DNS (likely MITM + exfil)
+
+S2 — Windows/AD: password spraying -> Kerberoasting
+  ingested 19 normalized events
+  ALERT RULE-PWSPRAY-01 [high] T1110.003 conf=0.83: 10.50.66.21 attempted 11 distinct accounts with 10 failures
+  ALERT RULE-KERBEROAST-01 [high] T1558.003 conf=0.95: svc_sql requested 8 service tickets, 8 with RC4 (0x17)
+
+S3 — Linux: SSH brute force -> sudo abuse -> cron persistence
+  ingested 17 normalized events
+  ALERT RULE-SSH-BRUTE-01 [medium] T1110.001 conf=0.78: 10.50.66.22 had 14 failed SSH logins
+  ALERT RULE-LINPRIVESC-01 [critical] T1053.003 conf=0.95: sudo misconfiguration abuse; cron persistence following SSH brute force
+
+All three scenarios detected.
 ```
 
 The incident record contains every field in the handout: `incident_id`, `exercise_run_id`, `target_asset`, `mitre_technique_id`, `mttd_sec`, `mttc_sec`, `mttr_sec`, `containment_action` and `residual_status`. If nobody approves, the incident stays `open` and GRC does not lower the risk.
@@ -194,7 +213,16 @@ The rules miss all three. The outcome is safe in one sense: no alert means no di
 This is the Blue part of the joint run on 25 December 2026. NileCart and GRC ran as local processes, and Blue read NileCart's real access log.
 
 ```
-{{BLUE}}
+== [2/3] Blue: ingest target log + detect ==
+   ingested 19 web events for EXR-20261225-RPT1
+   ALERT RULE-WEBATTACK-01 [critical] T1190 conf=0.97: 127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261225-RPT1)
+   AI triage (offline/offline): P1 — 127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261225-RPT1)
+      recommended: Page on-call now; isolate the affected asset and preserve evidence.
+== [3/3] Blue SOAR: contain with human approval, then GRC closes the loop ==
+   SOAR executed via fortigate, approved by SOC analyst (test run)
+   emulated command: POST /api/v2/cmdb/firewall/address {name:block_127.0.0.1}; policy deny
+   GRC risk AST-WEB-SHOP after incident: residual 2.5 (Low)
+   AAR INC-0287B917CB61: GDPR notification deadline 2026-12-28T17:16:38.832948Z
 ```
 
 Both timings in this run are about 0.1 seconds. They measure a script that detects right after the attack ends with the approver's name already supplied. They do not represent a human response time. No recovery step was performed, so MTTR is empty and not reported as zero.
@@ -214,7 +242,7 @@ The lab network is internal, and nothing in the pipeline connects to a real fire
 
 ## 9. Testing
 
-{{TESTS_BLUE}} automated tests cover the Blue pipeline, out of {{TESTS_ALL}} for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
+36 automated tests cover the Blue pipeline, out of 140 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
 
 ## 10. Deployment and user guide
 
@@ -228,7 +256,7 @@ docker compose --profile lab up                        # optional lab containers
 python -m pytest blue -q
 ```
 
-On Windows, `scripts\demo.ps1 lab` and `scripts\demo.ps1 live` run the same steps. The `.env` file is only needed for the optional language model. Incidents can be read back with `curl http://127.0.0.1:8019/api/v1/incidents`.
+On Windows, `scripts\demo.ps1 lab` and `scripts\demo.ps1 live` run the same steps. The `.env` file holds the optional model settings: `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY`. Incidents can be read back with `curl http://127.0.0.1:8019/api/v1/incidents`.
 
 ## 11. Division of work
 

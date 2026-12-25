@@ -21,7 +21,7 @@ Egypt-Japan University of Science and Technology (E-JUST)
 
 Manual penetration testing is deep but slow. Scanners are fast but report many false positives and miss business-logic flaws. Large language models can plan attacks, but they also claim vulnerabilities that do not exist. Our agent uses a language model only to **plan**. A fixed check, called an oracle, must observe a real effect before any step counts as a success.
 
-In the run shown in this report, the agent completed three four-step attacks against NileCart, our synthetic online shop. All 12 steps were verified, the findings went to the GRC platform as structured records, and the Blue pipeline detected the traffic by its exercise tag.
+In the run shown in this report, the agent ran four attack chains with 13 steps against NileCart, our synthetic online shop. All 13 steps were verified, the findings went to the GRC platform as structured records, and the Blue pipeline detected the traffic by its exercise tag.
 
 NileCart, its chatbot and its data are synthetic. Section 8 lists what is simulated and what we did not build.
 
@@ -34,7 +34,7 @@ The agent is a set of small Python modules in `red/app/triad_red/`.
 | Module | What it does |
 |---|---|
 | `planner.py`, `llm.py` | Ask the configured model to order the attack chains. Use a fixed order when no model answers. |
-| `live_chain.py`, `api_chain.py`, `llm_chain.py` | The three attack chains that run against NileCart over HTTP. |
+| `live_chain.py`, `llm_chain.py`, `api_chain.py`, `workflow_chain.py` | The attack chains that run against NileCart over HTTP. |
 | `transport.py`, `allowlist.py` | Refuse any target outside the lab, add the exercise tag and count requests. |
 | `oracles.py` | Fixed checks that decide whether a step worked. |
 | `chain.py`, `state.py`, `reflection.py` | Generic chain executor, agent memory and payload selection by context. Used by the reproducible in-memory chain. |
@@ -76,6 +76,8 @@ The session stolen in step 2 is what makes steps 3 and 4 possible.
 
 Each of the first three steps needs the output of the one before it. A test confirms that a normal question to the chatbot leaks nothing.
 
+![Figure 2. The chatbot chain in the TRIAD console. The token leaked in step 2 opens the internal endpoint in step 3.](img/red-llm.png)
+
 ### 4.3 API and browser-policy weaknesses
 
 | Weakness | Oracle |
@@ -87,9 +89,14 @@ Each of the first three steps needs the output of the one before it. A test conf
 
 These four are related checks on one API, run in sequence. They widen coverage, but they are not a causal chain like the two above.
 
-![Figure 2. Two of the three findings in the TRIAD console, with the evidence for each step. Captured from run EXR-20261225-RPT1.](img/red-findings.png)
+![Figure 3. The API finding and the web finding in the TRIAD console, with the evidence for each step. Captured from run EXR-20261225-RPT1.](img/red-findings.png)
 
-<!--EXTRA418-->
+### 4.4 Checkout without payment
+
+NileCart expects three steps before an order: cart, shipping and payment. The agent completes the first two, skips payment and places the order (CWE-841). The oracle passes because the server returns `status=confirmed` with `paid=false`, and payment is missing from the completed steps. This is a workflow bypass: every request is valid, but their order breaks a business rule.
+
+This gives the agent verified results in all four domains named in the handout: web and session, business logic, LLM, and API.
+
 
 ## 5. Answers to the design questions
 
@@ -107,7 +114,7 @@ All live traffic is raw HTTP through one transport class. The chatbot is attacke
 
 We also opened the product page in Chromium to see whether a stored review can run code for a visitor. It can. The payload's request to `/xss-callback` reached the browser's network log. This was a separate check, not a step the agent performs.
 
-![Figure 3. A stored review runs script in a visitor's browser. The red text was written by the payload. The review below it is the hidden instruction planted for the chatbot.](img/xss-browser.png)
+![Figure 4. A stored review runs script in a visitor's browser. The red text was written by the payload. The review below it is the hidden instruction planted for the chatbot.](img/xss-browser.png)
 
 ### C. Verification and noise
 
@@ -151,19 +158,42 @@ Every request carries `X-Exercise-Run-ID`. A finding contains all the fields in 
 The output below is from 25 December 2026. NileCart and GRC ran as local processes, and `scripts/demo_live.py` drove the full loop. Step JSON is left out. No model key was set, so the planner used its offline order.
 
 ```
-{{LIVE}}
+== exercise_run_id: EXR-20261225-RPT1 ==
+   NileCart healthy on http://127.0.0.1:8020, GRC healthy on http://127.0.0.1:8019
+== [0/3] Red planner (AI-driven; oracles still decide success) ==
+   planner provider: offline (offline heuristic)
+   prioritised: web_exploitation, api_weaknesses, workflow_bypass, llm_prompt_injection
+   rationale: offline heuristic order (no model plan available)
+== [1/4] Red: run_live_chain ==
+   exploit_status = verified
+   GRC risk AST-WEB-SHOP before: residual 10.0 (Medium)
+   GRC risk AST-WEB-SHOP after finding: residual 20.0 (Critical)
+== [2/4] Red: run_api_chain ==
+   exploit_status = verified
+   GRC risk AST-WEB-SHOP before: residual 20.0 (Critical)
+   GRC risk AST-WEB-SHOP after finding: residual 25.0 (Critical)
+== [3/4] Red: run_workflow_chain ==
+   exploit_status = verified
+   GRC risk AST-WEB-SHOP before: residual 25.0 (Critical)
+   GRC risk AST-WEB-SHOP after finding: residual 25.0 (Critical)
+== [4/4] Red: run_llm_chain ==
+   exploit_status = verified
+   GRC risk AST-CHATBOT before: residual 6.0 (Medium)
+   GRC risk AST-CHATBOT after finding: residual 12.0 (Medium)
 ```
 
-<!--GROQ-->
 
-The web shop's risk moved from 10 to 20 after the first verified chain and to 25 after the second. It fell to 2.5 after containment.
+The web shop's risk moved from 10 to 20 after the first verified chain and to 25 after the second. The third could not raise it further because 25 is the top of the scale. It fell to 2.5 after containment.
 
 ## 7. Safety limits
 
 The targets run on a Docker network marked `internal: true`, which has no route to the Internet or the university. Ports are published only on `127.0.0.1` for the demo. The allowlist is fixed in code and holds only lab hosts, so typing a different address on the command line does not widen it. The check happens before a request is sent.
 
 ```
-{{ALLOW}}
+ALLOWED  http://127.0.0.1:8020/health  status 200
+BLOCKED  https://www.ejust.edu.eg/  host 'www.ejust.edu.eg' is not in the allowlist ['localhost', 'nilecart', 'nilecart-mobile']
+BLOCKED  http://169.254.169.254/latest/meta-data/  IP 169.254.169.254 is not in any allowed network
+requests sent: 1
 ```
 
 The third address is the cloud metadata service. The agent never contacts it directly. In the request-forgery step it asks NileCart to fetch it, and NileCart answers from a simulated table.
@@ -174,11 +204,12 @@ The third address is the cloud metadata service. The agent never contacts it dir
 - **The planner orders chains. It does not invent payloads.** The payloads in the live chains are written by us.
 - **No unseen target yet.** The agent has only been run against NileCart, whose flaws we planted. We did not measure success rates over repeated runs.
 - **Not built:** adaptation to a web application firewall (the stretch challenge), traffic capture with mitmproxy, and runs against OWASP Juice Shop or crAPI. Juice Shop starts with the stack, but the agent does not attack it.
+- **API testing uses NileCart's own API.** We did not analyse traffic from a real mobile app.
 - **CVSS scores** are assigned by us for each chain, not calculated by the agent.
 
 ## 9. Testing
 
-{{TESTS_RED}} automated tests cover the Red agent, out of {{TESTS_ALL}} for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
+42 automated tests cover the Red agent, out of 140 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
 
 ## 10. Deployment and user guide
 

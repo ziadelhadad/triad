@@ -1,217 +1,242 @@
-# CNC 419 — IT Security and Risk Management
-## Standard-Neutral, AI-Powered GRC & Resilience Platform
+# TRIAD GRC and Resilience Platform
 
-**Project:** TRIAD — An Integrated AI-Driven Red–Blue–GRC Cybersecurity Platform
-**Course:** CNC 419 · Section 2 · **Instructor:** Dr. Muhammad Hataba · E-JUST
+::: {.sub}
+Standard-neutral governance, risk and compliance for the NileCart enterprise
+:::
 
-**Team**
+::: {.meta}
+**CNC 419, IT Security and Risk Management**, Section 2, Fall 2026 · Instructor: Dr. Muhammad Hataba\
+Egypt-Japan University of Science and Technology (E-JUST)
+:::
 
-| Name | Student ID | Role on this module |
+| Team member | Student ID | Area in this project |
 |---|---|---|
-| Roqaia Ashraf Shehab | 320230125 | **Lead** — RAG ingestion, cross-framework mapping & conflict engine, ISO 42001 |
-| Raneen Mohamed | 320230121 | Risk engine, treatment optimizer, BIA validator, AAR & dashboard |
-| Zeyad Mahmoud Elhadad | 320230091 | Review — mapping rationale |
-| Habiba Mahmoud Shehata | 320230107 | — |
-| Khaled Hassan Ezz | 320230103 | Integration — API, risk-update logic |
+| Roqaia Ashraf Shehab | 320230125 | CNC 419 lead: ingestion, framework mapping, AI governance |
+| Raneen Mohamed | 320230121 | Risk engine, optimizer, BIA, after-action review, dashboard |
+| Khaled Hassan Ezz | 320230103 | API contracts and event store, reviewer of risk updates |
+| Zeyad Mahmoud Elhadad | 320230091 | CNC 418 lead, source of the findings |
+| Habiba Mahmoud Shehata | 320230107 | Team leader, CNC 411 lead, source of the incidents |
 
-> **Draft note (remove before submission).** First draft from the working codebase. `[SCREENSHOT: …]`
-> and `[TEAM: …]` as in the other reports. Target 8–10 pages after screenshots.
+## 1. Overview
 
----
+GRC work is often a spreadsheet that nobody updates between audits. TRIAD keeps a live risk register instead. A verified attack raises an asset's risk, and a recorded containment lowers it. Each change shows its cause. The same platform compares regulations, picks safeguards within a budget, checks recovery targets and drafts the review after an incident.
 
-## 1. Overview & Strategic Vision
+In the joint run on 25 December 2026, the web shop's risk rose from 10 to 25 out of 25 as the Red Team's verified findings arrived. It fell to 2.5 after a human approved Blue's containment. Every number in this report comes from the project's code, and all company data is synthetic.
 
-GRC is the decision-making hub that aligns business objectives with live security telemetry. We built
-a **standard-neutral** platform that ingests any uploaded regulatory document, maps controls across
-frameworks with explainable rationale, scores risk with a pluggable methodology that updates live
-from Red and Blue events, optimises treatment under a budget, validates business-continuity maths,
-and generates after-action reviews — with every AI output traceable to evidence.
+## 2. System architecture
 
-Pre-loaded frameworks: ISO/IEC 27001, ISO/IEC 42001, PCI-DSS, GDPR, NIST SP 800 family, and Egypt's
-PDPL (Law 151/2020).
+![Figure 1. How the three course projects connect. This report covers the yellow box.](img/architecture.png)
 
-The three capabilities the proposal singles out are all demonstrated end-to-end. **Unseen
-regulation:** an uploaded document the platform has never seen is split into requirement units,
-concept-tagged and made retrievable immediately, then mapped against the pre-loaded frameworks.
-**Conflict handling:** where two obligations cannot both be satisfied, the platform surfaces the
-tension for a human decision instead of silently resolving it. **Risk dynamics:** the register is
-never static — it recomputes from the live stream of verified Red findings and Blue containments, so
-leadership sees today's posture, not last quarter's spreadsheet.
+| Module in `grc/app/` | What it does |
+|---|---|
+| `main.py` | API, schema validation, duplicate handling |
+| `triad_grc/rag.py` | Control catalogue, document splitting, retrieval |
+| `triad_grc/mapping.py` | Relationships between frameworks, gaps, conflicts, tracing |
+| `triad_grc/risk.py`, `threat_model.py` | Risk scoring, live updates, single points of failure |
+| `triad_grc/optimizer.py` | Best set of safeguards within a budget |
+| `triad_grc/bia.py`, `aar.py` | Recovery checks, site choice, after-action review, notification deadlines |
+| `triad_grc/governance.py` | Policy tiers, AI model register, supplier-clause check |
 
-## 2. Architecture
+**Workflow across the three courses.** GRC publishes asset profiles. Red reports verified findings and Blue reports incidents, both tagged with the same `exercise_run_id`. GRC validates each event, recalculates the affected asset and shows the result in the dashboard.
 
-Modules (`grc/app/`): `main.py` (API) · `triad_grc/rag.py` (ingestion/retrieval) ·
-`triad_grc/mapping.py` (cross-framework engine) · `triad_grc/risk.py` (ISRM) · `triad_grc/bia.py`
-(business impact) · `triad_grc/optimizer.py` (treatment) · `triad_grc/aar.py` (post-incident) ·
-`triad_grc/threat_model.py` (STRIDE/SPOF).
+## 3. Tools and standards
 
-`[SCREENSHOT: architecture diagram]`
+| Part | Choice |
+|---|---|
+| API and validation | Python 3.12, FastAPI, JSON Schema |
+| Retrieval | Our own TF-IDF index over control texts, held in memory |
+| Dashboard | HTML and JavaScript served by the API, no external libraries |
+| Risk methods | ISO/IEC 27005 with NIST SP 800-30, and an OCTAVE Allegro style |
+| Frameworks loaded | ISO/IEC 27001, ISO/IEC 42001, PCI-DSS, GDPR, NIST SP 800-53, Egypt's PDPL (Law 151 of 2020) |
 
-## 3. Pillar I — Standard-neutral ingestion & multi-framework governance
+The catalogue holds 18 representative controls with their identifiers and our own short paraphrases, because the ISO text is licensed. The proposal planned BGE-M3 embeddings, pgvector and PostgreSQL. We chose a small in-memory index that needs no model download and gives the same answer every time.
 
-- **Dynamic regulatory ingestion.** `rag.py` builds a RAG store over a concept-tagged control
-  catalogue; embeddings are pluggable (a real vector model when configured, a deterministic lexical
-  fallback offline). An uploaded regulatory document is split into requirement units, concept-tagged
-  and made retrievable immediately (`extract_requirements`), so an unseen standard is mapped at once.
-- **Policy hierarchy.** `governance.generate_policy_hierarchy` turns any control into the four tiers
-  an auditor expects — executive mandate → policy → standard → procedure — each tier tracing back to
-  the source control (e.g. `ISO27001:A.9.4`). Exposed at `GET /api/v1/governance/policy-hierarchy`.
-- **AI model governance (ISO 42001).** `governance.default_ai_model_register` is the register of the
-  platform's **own** AI — the Red planner, the Blue ML detector and the GRC mapping model — each with
-  purpose, data classification (synthetic-only), **autonomy boundary** (the Red planner may never
-  declare an exploit succeeded without a deterministic oracle; the Blue model may not auto-contain a
-  tier-1/2 asset without human approval), human-oversight mechanism, ISO 42001 risk tier and model
-  risks. TRIAD governs the AI it ships, not only the enterprise. At `GET /api/v1/governance/ai-models`.
+## 4. Pillar I: ingestion and governance
 
-## 4. Cross-Framework Mapping & Compliance Intelligence Engine (Section 3) — independently graded
+**New documents.** `extract_requirements()` splits a text at each article, section, clause or requirement. It gives every unit concept tags such as `mfa`, `logging` or `breach_notification`, and the unit can be mapped immediately. Section 5 shows this with a document the platform had never seen.
 
-`mapping.py` classifies each control pair as **equivalent / overlapping / partial /
-framework-specific** based on shared **concept tags**, and attaches a **rationale and the clause
-evidence**. Lexical similarity is computed and reported **separately**, explicitly *not* used as the
-basis for the claim — directly meeting the "must not rely on keyword similarity alone" requirement.
-The engine supports many-to-many relationships, gap detection (concepts covered by one framework
-with no counterpart in another), and an auditable requirement → control trace.
+**Policy tiers.** One control becomes four linked documents with a named owner. This is the output for ISO 27001 A.5.17:
 
-**Conflict detection.** The engine flags genuinely conflicting obligations to a human rather than
-silently choosing a side. The implemented example is the **GDPR right-to-erasure (Art. 17) vs PDPL
-minimum-retention (Art. 7)** tension: the same personal data cannot be both deleted on request and
-retained for a mandated minimum.
+| Tier | Owner | Generated text |
+|---|---|---|
+| Executive mandate | Board / CEO | The organization shall establish and maintain controls for authentication information in line with ISO27001 A.5.17. The Board holds the CISO accountable. |
+| Policy | CISO | It is the policy of the organization that authentication information is controlled, including multi-factor authentication. |
+| Standard | Security Architect | Systems in scope must meet measurable requirements implementing A.5.17 (configuration baselines, logging, review cadence). |
+| Procedure | Service Owner | Step-by-step operational instructions to satisfy the standard, with evidence captured for audit. |
 
-`[SCREENSHOT: a mapping result with rationale]`
-`[SCREENSHOT: the flagged GDPR-vs-PDPL conflict]`
-`[SCREENSHOT: uploading an unseen document and mapping its requirements]`
+The text comes from templates, so it is a consistent starting draft that an expert must complete.
 
-## 5. Pillar II — Risk assessment & dynamic threat modeling
+**Governing our own AI.** The register, served at `/api/v1/governance/ai-models`, applies ISO 42001 ideas to the models in this project.
 
-- **Pluggable ISRM.** `risk.py` implements ISO 27005 / NIST SP 800-30 and OCTAVE-Allegro on one
-  comparable 0–25 scale; the analyst selects the methodology.
-- **AI-assisted threat modeling.** `threat_model.py` performs STRIDE classification and detects
-  Single Points of Failure from the asset dependency graph (e.g. the shared database many services
-  depend on). Worked example: the NileCart payment service is classified for Spoofing (stolen
-  session), Tampering (price/quantity manipulation) and Information Disclosure (BOLA on orders); the
-  dependency graph then flags the single Postgres instance as a SPOF because the web, payment and
-  admin services all depend on it, so its loss exceeds several assets' MTD at once.
-- **Dynamic inherent & residual risk.** A **verified** Red finding raises likelihood (more for a
-  multi-step chain); a Blue containment/patch lowers residual risk. Scores are recomputed, never
-  hand-edited, and every change records a human-readable driver.
+| Model | Limit on its autonomy | Human control |
+|---|---|---|
+| Red planner | Cannot decide that an attack worked. Can reach only lab targets. | A person reviews findings |
+| Blue detector | Cannot contain a tier 1 or 2 asset, or disable an account, without approval | Approval gate, explanation on every alert |
+| GRC mapping | Cannot make a mapping authoritative or accept a risk | An analyst confirms, conflicts go to a person |
 
-`[SCREENSHOT: the risk register updating live as a finding then a containment arrive]`
+All three use synthetic or public data only, which supports data minimization under GDPR and PDPL.
 
-Worked example on a tier-1 asset: inherent risk starts at likelihood 2 × impact 5 = 10 (High). A
-verified multi-step Red finding raises likelihood to 4 (the chain length increases the uplift),
-moving the score to 20 (Critical). A recorded Blue containment with 0.5 effectiveness lowers the
-residual to roughly 10, and the register records the driver for each change — no score is edited by
-hand.
+## 5. Framework mapping engine
 
-### 5.1 AI governance register (ISO 42001, Pillar I)
+Every control carries concept tags. The engine compares the sets of tags:
 
-`governance.default_ai_model_register` governs the platform's **own** AI components, not only the
-enterprise's. Each entry records purpose, data classification, the autonomy boundary, the human-
-oversight mechanism, an ISO 42001 risk tier and the model's residual risks:
+| Relationship | Rule |
+|---|---|
+| Equivalent | Both controls have the same concepts |
+| Overlapping | At least half of all their concepts are shared |
+| Partial | Some concepts are shared, but fewer than half |
+| Framework-specific | No counterpart, reported by the gap check |
 
-| Model | Purpose | Autonomy boundary | Oversight | Tier |
-|---|---|---|---|---|
-| Red planner | Plan attack vectors | May not declare an exploit succeeded without a deterministic oracle; allow-listed targets only | Human reviews findings | high |
-| Blue ML | Anomaly / classification | May not auto-contain a tier-1/2 asset without approval | HITL gate; explanation per alert | high |
-| GRC mapping | Cross-framework retrieval | May not commit a mapping as authoritative without review | Analyst confirms; evidence cited | limited |
+A control can map to many others. Each mapping stores its rationale and both source texts. Word similarity is calculated and shown, but it never decides the result. PCI-DSS 3.5 and NIST SC-13 show why. They use almost no common words, yet both require cryptography:
 
-## 6. Pillar III — Budget-constrained treatment optimizer
-
-`optimizer.py` supports all four strategies (Mitigate, Transfer, Avoid, Accept) and solves an exact
-0/1 knapsack to pick the highest total risk reduction within a hard budget. Risks it cannot afford to
-treat are surfaced as **Accept**, which requires a named Risk Owner / CISO sign-off.
-
-`[SCREENSHOT: optimiser output — chosen safeguards, total cost vs budget, accepted risks]`
-
-Worked example: given five candidate safeguards with costs and expected risk reductions and a fixed
-budget, the 0/1 knapsack selects the subset maximising total reduction. Safeguards left unfunded are
-returned as **Accept** decisions, each requiring a named risk owner's sign-off, so nothing is
-silently dropped.
-
-## 7. Pillar IV — BIA, contingency & post-incident governance
-
-- **BIA maths (corrected).** `bia.py` validates **RTO + WRT ≤ MTD** and validates **RPO** as a
-  **separate** data-loss bound — neither left as a placeholder.
-- **Resumption strategy.** Recommends Cold/Warm/Hot/Mirrored/Shared by RTO and budget.
-- **Crisis & breach notification.** The AAR includes the GDPR 72-hour and PDPL reporting deadlines.
-- **Automated AAR.** `aar.py` ingests the Blue incident timeline (MTTD/MTTC/MTTR) and produces a
-  structured review with policy actions that feed back into controls.
-- **Third-party SLA audit.** `governance.audit_sla` (`POST /api/v1/governance/sla-audit`) flags
-  vague/unenforceable supplier-SLA language ("commercially reasonable efforts", "promptly") and
-  reports whether a *measurable* commitment (uptime %, RTO/RPO, bounded response time) is present —
-  so an SLA is validated before a BIA relies on it for a recovery assumption.
-
-`[SCREENSHOT: a BIA validation showing both constraints]`
-`[SCREENSHOT: a generated AAR with the 72-hour deadline]`
-
-## 8. Cross-Course Integration (Section 4)
-
-GRC serves `GET /api/v1/assets/profile`, `POST /api/v1/findings` and `POST /api/v1/incidents`. The
-API validates every payload against the shared schemas and is idempotent on `event_id`. Asset
-criticality flows to Red and Blue; verified findings and incidents flow back and drive the live risk
-recalculation shown in Pillar II.
-
-Every inbound event is written to a shared **event store** that is validated, ordered and carries
-provenance (which subsystem produced it, under which `exercise_run_id`), so the full GRC → Red → Blue
-→ GRC loop is auditable after the fact and replayable in the defense. Idempotency on `event_id` means
-a retried webhook never double-counts a finding, and a malformed payload is rejected at the boundary
-rather than corrupting the register. The same `exercise_run_id` threads a Red finding, the Blue alert
-it raised and the GRC risk change, which is what lets the dashboard tell one coherent story.
-
-`[SCREENSHOT: the API serving a profile and accepting/deduplicating a finding]`
-
-### 8.1 Operations dashboard & KPI export
-
-`GET /dashboard` renders a live board from the read endpoints (`/risk/register`, `/mappings`,
-`/conflicts`, `/spofs`): the current risk posture per asset, the open framework conflicts, the single
-points of failure, and the incident KPIs (MTTD/MTTC/MTTR) exported from Blue. Because it is built
-from the same recomputed state, it updates as findings and containments arrive rather than showing a
-hand-maintained snapshot — the "dynamic risk" the rubric asks leadership to be able to see at a glance.
-`[SCREENSHOT: the /dashboard view with a Critical risk and an open conflict.]`
-
-## 9. Guardrails (Section 5)
-
-All asset registers, financials, SLAs and incident records are synthetic; AI-generated mappings,
-risk assessments and reviews are traceable to evidence and flagged for human review where the
-decision carries material impact (the `assurance` field: ai_generated / verified / human_approved).
-
-## 10. Evaluation & Testing
-
-27 GRC unit tests cover the risk maths (both methodologies, finding/containment updates), the BIA
-inequality in both directions, the knapsack's optimality and sign-off surfacing, the AAR, SPOF
-detection, cross-framework retrieval and mapping, the GDPR/PDPL conflict, gap detection, and ingesting
-an unseen document. `[SCREENSHOT: pytest run.]`
-
-### 10.1 Limitations & threats to validity
-
-- The control catalogue uses public standards and paraphrased excerpts of licensed ones (ISO/PCI), so
-  the mappings demonstrate the method on representative text, not the full certified clause wording.
-- Relationship classification uses concept tags curated for this catalogue; an unseen framework with
-  unfamiliar vocabulary may map with lower confidence and is surfaced for analyst review rather than
-  auto-accepted.
-- All asset registers, financials, SLAs and incidents are synthetic; the risk scores are illustrative
-  of the method, not a real NileCart risk posture.
-
-## 11. Deployment & User Guide
-```bash
-cp .env.example .env && docker compose up --build
-curl http://127.0.0.1:8019/api/v1/assets/profile
-python -m pytest grc -q
+```json
+{"source": "PCI-DSS:3.5", "target": "NIST-800-53:SC-13", "relationship": "overlapping",
+ "shared_concepts": ["cryptography", "encryption"], "lexical_similarity": 0.0,
+ "rationale": "PCI-DSS:3.5 and NIST-800-53:SC-13 both address cryptography, encryption; ..."}
 ```
 
-## 12. Division of Work
-GRC is led jointly by Roqaia (compliance / mapping) and Raneen (risk / BIA). Each member can explain
-and defend their part in the oral examination.
+**An unseen document.** We gave the engine a four-section payment regulation that we wrote for this test:
 
-| Member | ID | CNC 419 contribution |
-|---|---|---|
-| **Roqaia Ashraf Shehab** (compliance lead) | 320230125 | RAG ingestion and the control catalogue, cross-framework mapping engine with rationale/evidence, gap and conflict detection (GDPR vs PDPL), policy-hierarchy generation and the ISO 42001 AI-model register governing the Red/Blue AI. |
-| **Raneen Mohamed** (risk lead) | 320230121 | Pluggable ISRM risk engine, budget-capped treatment optimizer, BIA validation (RTO+WRT≤MTD, RPO), automated AAR and breach-notification clock, the operations dashboard. |
-| Khaled Hassan Ezz | 320230103 | GRC API endpoints and the shared event store; asset-profile publication; integration contract tests. |
-| Habiba Mahmoud Shehata | 320230107 | Blue incident ingestion into live risk recalculation; submission owner. |
-| Zeyad Mahmoud Elhadad | 320230091 | Red finding ingestion into likelihood updates; review of the mapping engine's evidence rationale. |
+| Section of the new document | Strongest matches found |
+|---|---|
+| 1. Operators shall require multi-factor authentication for all remote access to payment systems. | ISO27001 A.5.17 (overlapping), PCI-DSS 8.4 (overlapping), NIST-800-53 AC-2 (partial) |
+| 2. Security logs shall be retained for a minimum of 24 months and be available for monitoring. | ISO27001 A.8.16 (overlapping), PCI-DSS 10.2 (partial), PDPL Art.18 (partial), NIST-800-53 AU-2 (overlapping) |
+| 3. Operators shall report any incident involving a breach of personal data within 72 hours. | ISO27001 A.5.24 (partial), GDPR Art.33 (equivalent), PDPL Art.7 (equivalent) |
+| 4. Operators shall hold an annual tabletop exercise with their suppliers. | None |
 
-`[TEAM: adjust the per-member wording to match your actual task-board split before submitting.]`
+Section 4 asks for a yearly exercise with suppliers. No concept tag covers that, so the engine finds nothing. A person must review it, and it is a good example of the limit of a fixed tag list.
 
-## Appendix — Requirement traceability
-See `docs/requirements-traceability.md` (IDs G-*).
+**Gaps.** Compared with ISO 27001, the PCI-DSS controls 3.5, 8.4 and 10.2 all need protection of cardholder data, which has no counterpart in our ISO entries.
+
+**Conflicts.** GDPR Article 17 gives people the right to have their data erased. PDPL Article 18 requires a sender of electronic marketing to keep the consent record for three years after the last message. For the same customer, an erasure request and the retention duty pull in opposite directions. The engine reports this pair to a person and does not choose a side. It also flagged Section 2 of the unseen document, which has its own minimum retention period.
+
+![Figure 2. The flagged conflict and a framework comparison in the TRIAD console.](img/grc-conflict.png)
+
+**Traceability.** `trace()` returns a requirement, its mapped controls and whether it is fully covered. Each policy tier names the control it comes from. The link from a control to stored evidence and to a specific risk is still made by a person.
+
+## 6. Pillar II: risk and threat modeling
+
+**Two methods, one scale.** The analyst picks the method by name, and both return a score from 0 to 25. ISO 27005 with NIST 800-30 multiplies likelihood by impact. The OCTAVE Allegro style gives extra weight to impact. New methods can be registered without changing the engine.
+
+**Live updates.** An asset starts at likelihood 2, and its impact follows from its criticality tier. A verified finding adds 1 to likelihood, or 2 if it has several steps. An unverified finding changes nothing. A containment reduces the remaining risk by its effectiveness on top of existing controls.
+
+| Event for a tier 1 asset | Likelihood × impact | Remaining risk | Band |
+|---|---|---|---|
+| Starting point | 2 × 5 | 10 | Medium |
+| Verified four-step finding | 4 × 5 | 20 | Critical |
+| Another verified multi-step finding | 5 × 5 | 25 | Critical |
+| Containment recorded | 5 × 5, controls 90% effective | 2.5 | Low |
+
+The 90% combines 40% for having one control in place with 50% for this containment. These are assumed values, and they are generous for a single blocked address. A real organization would set them from its own control tests.
+
+![Figure 3. The live risk register after the joint run. Yellow is the starting score from GRC, red shows verified findings and blue shows the containment.](img/grc-register.png)
+
+**Threats and dependencies.** Every finding carries a STRIDE category, such as Elevation of Privilege for the web chain. The dependency graph is built from the asset profiles. It shows that four services fail with the main database and two fail with the payment server, so both are marked as single points of failure.
+
+![Figure 4. Dependencies between assets, and recovery time compared with tolerated downtime.](img/grc-spof-bia.png)
+
+## 7. Pillar III: risk treatment within a budget
+
+Each candidate has a strategy (mitigate, transfer, avoid or accept), a cost and an expected risk reduction. The optimizer solves this as an exact 0/1 knapsack, so it finds the best combination and not only the best single item. Example with a budget of 30,000:
+
+| Safeguard | Strategy | Cost | Risk points removed | Chosen |
+|---|---|---|---|---|
+| Web application firewall | Mitigate | 12,000 | 9 | Yes |
+| Multi-factor login for administrators | Mitigate | 8,000 | 7 | Yes |
+| Gateway for the chatbot | Mitigate | 9,000 | 5 | Yes |
+| Endpoint monitoring on the payment server | Mitigate | 15,000 | 8 | No |
+| Cyber insurance for the mobile API | Transfer | 10,000 | 4 | No |
+
+The plan costs 29,000 and removes 21 points. We checked all 32 combinations by brute force and found the same optimum. The two risks left unfunded, on the payment server and the mobile API, are returned as risks to accept.
+
+
+## 8. Pillar IV: continuity and post-incident review
+
+**Two separate checks.** Recovery must fit the tolerated downtime: **RTO + WRT ≤ MTD**. RPO limits data loss and is checked on its own.
+
+| Asset | RTO + WRT | MTD | Spare time | RPO | Result |
+|---|---|---|---|---|---|
+| Web shop | 120 + 60 = 180 min | 240 min | 60 min | 15 min | Valid |
+| Mobile API | 240 + 120 = 360 min | 480 min | 120 min | 60 min | Valid |
+| Domain controller | 60 + 30 = 90 min | 120 min | 30 min | 30 min | Valid |
+| Payment server | 30 + 20 = 50 min | 60 min | 10 min | 0 min | Valid |
+| Main database | 60 + 30 = 90 min | 120 min | 30 min | 5 min | Valid |
+| *Test case* | 45 + 30 = 75 min | 60 min | −15 min | not set | **Two violations** |
+
+The RPO check confirms that a limit is set. It does not yet compare the limit with a real backup schedule.
+
+**Recovery site.** The platform picks the cheapest site that meets the RTO. For the web shop's 120 minutes and a budget of 5,000 it recommends a hot site at 4,000. With a budget of 2,000 it gives the same answer and marks it for escalation to the risk owner.
+
+**Supplier clauses.** "The provider will use commercially reasonable efforts to restore service promptly" is rejected because it has two vague terms and no number. "The provider shall restore service within 4 hours, with 99.9% monthly uptime" is accepted.
+
+**After-action review.** The review is built from Blue's incident record. This extract is from the joint run:
+
+```json
+"what_happened": "127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261225-RPT1)",
+"what_worked": ["Detected in 0s (0.0 min) via RULE-WEBATTACK-01",
+  "Human-in-the-loop sign-off by SOC analyst (test run) before high-impact action", ...],
+"what_to_improve": ["Recovery not yet complete; track MTTR to close the incident"],
+"policy_actions": ["Review controls on asset AST-WEB-SHOP given residual_status=contained"],
+"notification_deadlines": {"GDPR": "2026-12-28T17:16:57.099445Z", "PDPL": "2026-12-28T17:16:57.099445Z"}
+```
+
+The times are near zero because a script performed the exercise. Both deadlines are 72 hours, as GDPR Article 33 and PDPL Article 7 require. PDPL also requires immediate notice when national security is affected, and notice to the affected people within three working days of the report to the Center. These extra duties are not in the timer yet.
+
+
+## 9. Integration with Red and Blue
+
+| Interface | Purpose |
+|---|---|
+| `GET /api/v1/assets/profile` | Criticality tier, MTD, RPO, applicable standards and scope for each asset |
+| `POST /api/v1/findings` | Verified Red findings, including the full chain |
+| `POST /api/v1/incidents` | Blue incidents with timings, containment and status |
+
+Each event is checked against a versioned schema. These are the API's answers to a new event, the same event again, and a broken one:
+
+```
+200 {"accepted":true,"duplicate":false,"event_id":"6f1c2a9e-...","finding_id":"FND-0A1B2C3D4E5F"}
+200 {"accepted":false,"duplicate":true,"event_id":"6f1c2a9e-..."}
+422 {"rejected":true,"errors":["<root>: 'cwe_id' is a required property",
+     "exploit_status: 'maybe' is not one of ['verified', 'rejected_unverified', 'partial']"]}
+```
+
+A repeated event cannot raise the risk twice, and a broken one never reaches the register. Every record has an `assurance` value that separates AI-generated, verified and human-approved information.
+
+## 10. Safety, privacy and limitations
+
+All assets, costs, clauses and incidents are synthetic, and no personal data is sent to an external model.
+
+- **Small catalogue.** Eighteen controls show the method, not full coverage. A compliance expert must confirm any mapping.
+- **Fixed concept tags.** Tags for new documents come from a keyword list, so unusual wording can be missed. Mapping accuracy was not measured against an expert reference set.
+- **In-memory storage.** Restarting the service clears findings and incidents. The proposal planned PostgreSQL.
+- **Assumed risk values.** Effectiveness and likelihood steps are fixed assumptions. CRAMM, MEHARI and EBIOS are not included.
+
+## 11. Testing
+
+40 automated tests cover the GRC platform, and 22 more cover the integration, out of 140 for the whole project. All pass. They include both risk methods, valid and invalid recovery targets, the optimizer, the conflict, an unseen document, and storms of duplicate, late and malformed events.
+
+## 12. Deployment and user guide
+
+```bash
+cp .env.example .env && docker compose up -d --build
+curl http://127.0.0.1:8019/api/v1/assets/profile
+curl http://127.0.0.1:8019/api/v1/risk/register
+curl "http://127.0.0.1:8019/api/v1/mappings?source=GDPR&target=ISO27001"
+python -m pytest grc integration -q
+```
+
+The dashboard is at `http://127.0.0.1:8019/dashboard`, and the interactive API documentation is at `/docs`. Other endpoints are `/conflicts`, `/spofs`, `/governance/policy-hierarchy`, `/governance/ai-models` and `/governance/sla-audit`, all under `/api/v1`. GRC needs no key. The `.env` file only configures the optional language model.
+
+## 13. Division of work
+
+Ownership follows our signed team contract of 25 November 2026. Every member must be able to explain the whole project.
+
+| Member | Responsibility in CNC 419 |
+|---|---|
+| Roqaia Ashraf Shehab (lead) | Document ingestion, framework mapping and conflict engine, ISO 42001 governance |
+| Raneen Mohamed | Risk engine, treatment optimizer, BIA validator, after-action review, dashboard |
+| Khaled Hassan Ezz | API contracts and event store, second reviewer of the risk-update logic |
+| Zeyad Mahmoud Elhadad | Verified findings that feed the risk register |
+| Habiba Mahmoud Shehata | Incident records that feed the risk register, submission |
+
+**Use of AI assistants.** An AI coding assistant (Claude Code) was used to write code, tests and drafts of this report.
