@@ -5,6 +5,7 @@ is a window of events scored by the Detector; label 1 = contains a real attack, 
 from __future__ import annotations
 
 import random
+import string
 from datetime import datetime, timezone
 
 from .detect import Detector
@@ -14,6 +15,13 @@ from .schema import Event
 def _e(**kw):
     kw.setdefault("ts", datetime.now(timezone.utc))
     return Event(**kw)
+
+
+def _label(rng: random.Random, i: int, length: int) -> str:
+    """Random-looking DNS label. Derived from the generator's state without consuming it, so the
+    dataset is fully reproducible from its seed and the rest of the sequence does not change."""
+    label_rng = random.Random(f"{rng.getstate()}-{i}")
+    return "".join(label_rng.choices(string.ascii_letters + string.digits, k=length))
 
 
 def _benign_window(rng: random.Random) -> list[Event]:
@@ -48,10 +56,9 @@ def _malicious_window(rng: random.Random) -> list[Event]:
     if kind == "ssh_brute":
         return [_e(source_type="linux", category="auth", action="login_failure", outcome="failure",
                    src_ip=src, user="root") for _ in range(rng.randint(8, 20))]
-    import secrets
+    n = rng.randint(12, 25)
     return [_e(source_type="linux", category="dns", action="query", src_ip=src,
-               raw={"qname": secrets.token_urlsafe(24).replace("_", "a").replace("-", "b") + ".exfil.example"})
-            for _ in range(rng.randint(12, 25))]
+               raw={"qname": _label(rng, i, 32) + ".exfil.example"}) for i in range(n)]
 
 
 def _evasive_window(rng: random.Random) -> list[Event]:
@@ -72,13 +79,12 @@ def _evasive_window(rng: random.Random) -> list[Event]:
 def _noisy_benign_window(rng: random.Random) -> list[Event]:
     """Benign activity that LOOKS malicious — the honest false-alarm sources, so precision is not
     a fake 1.0: a helpdesk password-reset storm (spray-shaped) and CDN long-label DNS (tunnel-shaped)."""
-    import secrets
     if rng.random() < 0.5:  # onboarding/helpdesk: many distinct users with failures (typo storm)
         return [_e(source_type="windows", category="auth", action="login_failure", outcome="failure",
                    src_ip="10.50.30.7", user=f"newhire{i}") for i in range(rng.randint(5, 8))]
+    n = rng.randint(12, 20)
     return [_e(source_type="linux", category="dns", action="query", src_ip="10.50.30.11",
-               raw={"qname": secrets.token_urlsafe(20).replace("_", "a").replace("-", "b")
-                    + ".cdn.akamai.net"}) for _ in range(rng.randint(12, 20))]
+               raw={"qname": _label(rng, i, 27) + ".cdn.akamai.net"}) for i in range(n)]
 
 
 def generate(n: int = 200, *, seed: int = 1337, malicious_ratio: float = 0.5, hard: bool = False

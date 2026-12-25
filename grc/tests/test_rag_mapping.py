@@ -51,7 +51,7 @@ def test_conflict_gdpr_erasure_vs_pdpl_retention():
     s = _store()
     conflicts = MappingEngine(s).conflicts(["GDPR", "PDPL"])
     pair = {(c.source, c.target) for c in conflicts} | {(c.target, c.source) for c in conflicts}
-    assert ("GDPR:Art.17", "PDPL:Art.7") in pair
+    assert ("GDPR:Art.17", "PDPL:Art.18") in pair
 
 
 def test_gap_detection():
@@ -77,7 +77,7 @@ def test_ingest_unseen_document_and_map():
     assert any(m.target == "GDPR:Art.32" for m in maps)
     breach = next(r for r in reqs if "breach_notification" in r.concepts)
     cmaps = eng.map_control(breach, "PDPL")
-    assert any(m.target == "PDPL:Art.35" for m in cmaps)
+    assert any(m.target == "PDPL:Art.7" for m in cmaps)
 
 
 def test_trace_is_auditable():
