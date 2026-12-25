@@ -69,7 +69,29 @@ def triage_alert(alert, llm=None) -> dict:
         "floor": floor,
         "summary": summary,
         "recommended_action": action,
+        "mitre": attack_mapping(a.get("technique_id", "")),
     }
+
+
+# Minimal MITRE ATT&CK lookup so triage maps each alert to a technique + tactic (B-ARC-05).
+_ATTACK = {
+    "T1190": ("Exploit Public-Facing Application", "Initial Access"),
+    "T1059": ("Command and Scripting Interpreter", "Execution"),
+    "T1557.002": ("ARP Cache Poisoning", "Credential Access"),
+    "T1110.003": ("Password Spraying", "Credential Access"),
+    "T1558.003": ("Kerberoasting", "Credential Access"),
+    "T1548.003": ("Sudo and Sudo Caching", "Privilege Escalation"),
+    "T1053.003": ("Scheduled Task/Job: Cron", "Persistence"),
+    "T1078": ("Valid Accounts", "Defense Evasion"),
+    "T1068": ("Exploitation for Privilege Escalation", "Privilege Escalation"),
+    "T1565": ("Data Manipulation", "Impact"),
+}
+
+
+def attack_mapping(technique_id: str) -> dict:
+    """Map a detector technique id to its ATT&CK technique name and tactic (B-ARC-05)."""
+    name, tactic = _ATTACK.get(technique_id, ("Uncategorised technique", "Unknown"))
+    return {"technique_id": technique_id, "technique": name, "tactic": tactic}
 
 
 _DEFAULT_ACTION = {

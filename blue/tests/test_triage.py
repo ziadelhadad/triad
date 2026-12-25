@@ -33,3 +33,10 @@ def test_model_summary_used_when_sane():
     assert out["used_model"] is True
     assert out["summary"] == "active web exploitation"
     assert out["priority"] == "P1"
+
+
+def test_triage_maps_alert_to_mitre_attack():
+    out = triage_alert(_CRIT)  # T1190
+    assert out["mitre"]["technique_id"] == "T1190"
+    assert out["mitre"]["tactic"] == "Initial Access"
+    assert "Exploit" in out["mitre"]["technique"]

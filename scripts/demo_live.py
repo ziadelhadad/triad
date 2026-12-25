@@ -236,6 +236,8 @@ def main(argv: list[str]) -> int:
         print(f"   AI triage ({tri['provider']}"
               f"{'/model' if tri['used_model'] else '/offline'}): "
               f"{tri['priority']} — {tri['summary']}")
+        print(f"      ATT&CK: {tri['mitre']['technique_id']} {tri['mitre']['technique']} "
+              f"({tri['mitre']['tactic']})")
         print(f"      recommended: {tri['recommended_action']}")
 
         print("== [3/3] Blue SOAR: contain with human approval, then GRC closes the loop ==")
