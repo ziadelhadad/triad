@@ -19,7 +19,7 @@ before the real demo. Otherwise the dashboard still holds the last run and will 
 | Time | Step | What you run | What you say |
 |---|---|---|---|
 | 0–2 min | **Context (GRC)** | Open `/dashboard`; `curl .../api/v1/assets/profile` | "NileCart is our synthetic enterprise. GRC publishes asset criticality — the web shop we attack is tier-1. That criticality drives what Red prioritises and how Blue weights alerts." |
-| 2–6 min | **Attack (Red)** | `scripts\demo.ps1 live` (or `python scripts/demo_live.py`) | "The agent runs a real multi-step chain against the live app. Each step is confirmed by a deterministic **oracle** — the LLM plans, it never decides success. Watch it confirm the XSS marker comes back unescaped, bypass the login, read another customer's order (BOLA), and credit the wallet with a negative quantity." Add `--llm` to the command to run the chatbot prompt-injection chain too. When it pauses for an approver, refresh `/dashboard`: the web shop is now Critical. |
+| 2–6 min | **Attack (Red)** | `scripts\demo.ps1 live` (or `python scripts/demo_live.py`) | "The agent runs six real chains against the live app — web (XSS→SQLi→BOLA→negative-quantity), API (SSRF→privilege escalation→CORS→clickjacking), checkout workflow bypass, chatbot prompt injection, insecure LLM output→XSS, and the mobile API (alg=none token→BOLA). Each step is confirmed by a deterministic **oracle** — the planner (Groq with a key, offline otherwise) only orders the chains, it never decides success." When it pauses for an approver, refresh `/dashboard`: the web shop is now Critical. |
 | 6–9 min | **Detect (Blue)** | the same command prints Blue's alerts; then `scripts\demo.ps1 lab` in the second terminal | "Blue ingested NileCart's log, correlated the attack by `exercise_run_id`, and raised a critical T1190. Here are the three lab scenarios — spray→Kerberoast, ARP+DNS tunnel, SSH→sudo→cron — each alert says why it fired." (These are rule and anomaly alerts; SHAP belongs to the ML detector, see `ml_evaluation_report.json`.) |
 | 9–12 min | **Contain (Blue SOAR)** | type the approver's name at the `live` prompt | "The web shop is protected, so nothing is contained until a named person approves. Containment is emulated: this is the exact command we would send. One containment intent dispatches to the right vendor adapter — FortiGate, Cisco, nftables, Samba AD — and a human approves anything touching a tier-1/2 asset." |
 | 12–15 min | **Close loop (GRC)** | refresh `/dashboard`; show risk register and incident | "The verified finding pushed the web-shop risk to Critical; the approved containment drops the residual. GRC recomputed it live, and the AAR line in the terminal carries the GDPR 72-hour deadline." |
@@ -43,7 +43,13 @@ If a live run fails, fall back to `scripts\demo.ps1 lab` (pure Python, no Docker
 - **"Explain the LLM attack chain."** Indirect prompt injection via a planted product review → the
   chatbot leaks its system prompt and a service token (canary oracle confirms) → we replay the token to
   an internal endpoint → BOLA on another user's order. A benign question leaks nothing (regression test).
-- **"Why SARIF?"** It's a standard; the three-step chain is a `codeFlow`, so Blue and GRC consume one
+- **"What else does the agent cover?"** Two more live chains: *insecure LLM output* (the bot echoes a
+  planted review the storefront renders as HTML, LLM02/CWE-79), and the *mobile API* (its own OpenAPI
+  spec → it accepts a self-minted `alg=none` token, CWE-287 → BOLA on another user, CWE-639).
+- **"Does it work against an unseen target?"** Partly: `test_heldout_variant.py` reseeds NileCart with
+  new IDs and canaries; the API, workflow and insecure-output chains still succeed end to end and the
+  rest adapt up to their final cross-tenant read, which needs object-id discovery — our stated next step.
+- **"Why SARIF?"** It's a standard; the multi-step chain is a `codeFlow`, so Blue and GRC consume one
   schema and the chain is replayable.
 
 ### Habiba (CNC 411 Blue lead — detection, ML, XAI, evaluation; team leader)
@@ -84,6 +90,9 @@ If a live run fails, fall back to `scripts\demo.ps1 lab` (pure Python, no Docker
   tolerable downtime), and RPO is validated separately as the data-loss bound.
 - **"What's in the AAR?"** The Blue timeline (MTTD/MTTC/MTTR), policy actions fed back to controls, and
   the GDPR 72-hour / PDPL breach-notification deadlines.
+- **"Who gets paged when?"** A CSIRT escalation matrix (`/api/v1/csirt/escalation`) maps each severity
+  to roles, a notification window and the next tier; a risk acceptance stays pending until a named CISO
+  or Risk Owner signs off, with an audit trail.
 
 ### Roqaia (CNC 419 compliance lead — RAG, mapping, conflicts, AI governance)
 - **"How do you map controls without relying on keyword matching?"** Classification is on shared
@@ -115,8 +124,8 @@ If a live run fails, fall back to `scripts\demo.ps1 lab` (pure Python, no Docker
   auto-containment acting on it.
 - **"Prove you didn't fake the results."** Re-run `scripts/run_lab_scenarios.py` live; regenerate the
   eval report from `seed=1337`; show the SARIF codeFlow and the oracle negative tests.
-- **"What are your weaknesses?"** Simulated (not physical) appliances; Red breadth scoped to the
-  demonstrated findings; synthetic data; ML numbers are on a balanced set so we quote the hybrid gated
-  point. Knowing these cold is itself a defense.
+- **"What are your weaknesses?"** Simulated (not physical) appliances; the unseen-target chains adapt
+  except the final cross-tenant read (object-id discovery is the next step); synthetic data; ML numbers
+  are on a balanced set so we quote the hybrid gated point. Knowing these cold is itself a defense.
 - **"Who wrote this part?"** Each member answers for their own section (see Part 2) — the examiner will
   probe whether you understand code you present.
