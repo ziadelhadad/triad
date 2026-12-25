@@ -80,7 +80,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 
 | ID | Requirement | Source | Owner | Evidence | Status |
 |---|---|---|---|---|---|
-| R-CHN-01 | Multi-step chain against an **unseen** target with interacting weaknesses | §3 | ZE | Demo vs held-out target variant | WIP |
+| R-CHN-01 | Multi-step chain against an **unseen** target with interacting weaknesses | §3 | ZE | `test_heldout_variant.py` reseeds NileCart (new IDs/canaries): api/workflow/insecure-output adapt fully; web/llm/mobile adapt except the cross-tenant object-id read. Partly done. | WIP |
 | R-CHN-02 | Chain is planned (state carried between links), not back-to-back scans | §3 | ZE | Chain trace in report + SARIF | DONE |
 | R-CHN-03 | Chain spans ≥ 2 of the 4 domains | §7B | ZE | Demo video | DONE |
 | R-CHN-04 | Detect WAF/rate-limit blocking and adapt (timing, encoding, path) | §3 stretch | ZE | Demo vs WAF-proxy target | STRETCH |

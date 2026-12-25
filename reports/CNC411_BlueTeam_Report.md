@@ -214,7 +214,7 @@ This is the Blue part of the joint run on 25 December 2026. NileCart and GRC ran
 
 ```
 == [2/3] Blue: ingest target log + detect ==
-   ingested 24 web events for EXR-20261225-RPT1
+   ingested 25 web events for EXR-20261225-RPT1
    ALERT RULE-WEBATTACK-01 [critical] T1190 conf=0.97: 127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261225-RPT1)
    AI triage (offline/offline): P1 — 127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261225-RPT1)
       ATT&CK: T1190 Exploit Public-Facing Application (Initial Access)
@@ -223,7 +223,7 @@ This is the Blue part of the joint run on 25 December 2026. NileCart and GRC ran
    SOAR executed via fortigate, approved by SOC analyst (test run)
    emulated command: POST /api/v2/cmdb/firewall/address {name:block_127.0.0.1}; policy deny
    GRC risk AST-WEB-SHOP after incident: residual 2.5 (Low)
-   AAR INC-9870BB5925B2: GDPR notification deadline 2026-12-28T17:46:22.284269Z
+   AAR INC-2A110E59157E: GDPR notification deadline 2026-12-28T17:52:43.915270Z
 ```
 
 Both timings in this run are about 0.1 seconds. They measure a script that detects right after the attack ends with the approver's name already supplied. They do not represent a human response time. No recovery step was performed, so MTTR is empty and not reported as zero.
@@ -243,7 +243,7 @@ The lab network is internal, and nothing in the pipeline connects to a real fire
 
 ## 9. Testing
 
-37 automated tests cover the Blue pipeline, out of 157 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
+37 automated tests cover the Blue pipeline, out of 160 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
 
 ## 10. Deployment and user guide
 
