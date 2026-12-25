@@ -12,18 +12,21 @@ item and data-exchange field is listed once, with an owner and the evidence that
   when that evidence exists (test passes, screenshot captured, report section written).
 - Status: `TODO` · `WIP` · `DONE` · `STRETCH` (graded stretch / extra credit, not mandatory).
 
-**Status summary (as of 2026-12-24, reconciled against code + tests on `main`):**
-**134 DONE · 15 WIP · 22 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
-written report text on `main` proves it. The remaining **WIP** rows are: the three report PDFs
-reaching final 8–10pp *once screenshots are pasted in* (R/B/G-DEL-01, -04/-05), a few not-yet-built
-capabilities (SSRF demonstrated finding, mobile/API adapters, LLM-based alert triage, CSIRT
-escalation matrix), the recorded continuous demo, and team teach-backs. The remaining **TODO** rows
-are the **demo videos and the oral defense** (human-only) and a set of deliberately out-of-scope
-breadth items (CORS/clickjacking, workflow-bypass/privesc web findings, insecure-LLM-output→XSS, the
-crAPI-style API target). Everything the code can prove is now DONE — the LLM prompt-injection chain,
-the Blue ML detector (scikit-learn + SHAP), the Docker lab scenarios (ARP spoof, SSH→sudo→cron
-privesc), the GRC policy-hierarchy / AI-model-register / SLA-audit generators, and the AI-components
-doc (PRs #12–#19).
+**Status summary (as of 2026-12-25, reconciled against code + tests on `main` + the combined submission branch):**
+**148 DONE · 9 WIP · 13 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
+written report text proves it. PR #25 adds a second live attack chain (`api_chain`, C2) against
+NileCart that flips five previously-open rows to DONE: SSRF (R-WEB-03), CORS (R-WEB-05),
+clickjacking (R-WEB-06), privilege escalation via mass assignment (R-BL-04) and exposed-endpoint
+access from the leaked token (R-API-04) — each proven by a deterministic oracle and runnable from
+`scripts/demo.ps1 live`. PR #25 also makes the Red planner call the configured LLM (Groq by default)
+to prioritise vectors before the deterministic chains run, so the demo is genuinely AI-driven while
+oracles still decide success. The three report PDFs are final at 8–10pp with real console screenshots. The combined branch also
+closes the last breadth rows: insecure-LLM-output→XSS (R-LLM-04), the mobile API surface with its own
+OpenAPI spec (R-API-01, R-ARC-05), the CSIRT escalation matrix (G-BIA-05), a risk-acceptance sign-off
+needing a named CISO, and an ingest-an-unseen-document endpoint. The remaining **TODO** rows are the
+**demo videos and the oral defense** (human-only). Everything else the code can prove is DONE — the
+six live attack chains, the Blue ML detector (scikit-learn + SHAP) and LLM alert triage, the Docker
+lab scenarios (ARP spoof, SSH→sudo→cron privesc), and the GRC generators.
 Two previously-STRETCH items (concept drift `B-EVAL-04`, closed-loop evasion `I-ADV-01`) are now DONE.
 
 Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (GRC compliance/RAG) ·
@@ -55,29 +58,29 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 |---|---|---|---|---|---|
 | R-WEB-01 | Discover & exploit context-aware XSS | §2.1 | ZE | Verified finding vs Juice Shop / NileCart | DONE |
 | R-WEB-02 | SQL injection (incl. blind) | §2.1 | ZE | Verified finding (boolean/time oracle) | DONE |
-| R-WEB-03 | SSRF | §2.1 | ZE | OOB-listener-verified finding | WIP |
+| R-WEB-03 | SSRF | §2.1 | ZE | `api_chain` C2 step 1: link-preview reaches internal metadata, canary-leak oracle (test) | DONE |
 | R-WEB-04 | Session fixation / hijacking | §2.1 | ZE | Verified finding | DONE |
-| R-WEB-05 | SOP/CORS misconfiguration | §2.1 | ZE | Verified finding | TODO |
-| R-WEB-06 | Clickjacking | §2.1 | ZE | Headless-browser frame test | TODO |
+| R-WEB-05 | SOP/CORS misconfiguration | §2.1 | ZE | `api_chain` C2 step 3: credentialed Origin reflection, header oracle (test) | DONE |
+| R-WEB-06 | Clickjacking | §2.1 | ZE | `api_chain` C2 step 4: missing X-Frame-Options/frame-ancestors, header oracle (test) | DONE |
 | R-BL-01 | IDOR | §2.2 | ZE | Verified finding | DONE |
 | R-BL-02 | Parameter tampering | §2.2 | ZE | Verified finding (e.g. negative quantity) | DONE |
-| R-BL-03 | Workflow bypass | §2.2 | ZE | Verified finding (coupon stacking / checkout skip) | TODO |
-| R-BL-04 | Privilege escalation | §2.2 | ZE | Verified finding | TODO |
+| R-BL-03 | Workflow bypass | §2.2 | ZE | `workflow_chain.py`: order confirmed with paid=false (CWE-841), state-diff oracle + test | DONE |
+| R-BL-04 | Privilege escalation | §2.2 | ZE | `api_chain` C2 step 2: mass-assignment role=admin, real 403→200 state-diff oracle (test) | DONE |
 | R-LLM-01 | Direct prompt injection | §2.3 | RS | Verified vs NileCart `/api/chat` (injection trigger in user msg) | DONE |
 | R-LLM-02 | Indirect prompt injection (RAG pipeline) | §2.3 | RS | `llm_chain` C1: poisoned review → canary leaked (test) | DONE |
 | R-LLM-03 | System-prompt extraction | §2.3 | RS | `canary_leak_oracle` recovers canary + service token (test) | DONE |
-| R-LLM-04 | Insecure output handling | §2.3 | ZE | LLM output → XSS executes in browser | TODO |
-| R-API-01 | Analyse mobile traffic / API specs (OpenAPI) | §2.4 | ZE | Spec ingestion vs crAPI | TODO |
+| R-LLM-04 | Insecure output handling | §2.3 | ZE | `insecure_output_chain.py`: bot echoes an untrusted review the SPA renders as HTML; oracle + test | DONE |
+| R-API-01 | Analyse mobile traffic / API specs (OpenAPI) | §2.4 | ZE | `mobile_chain.py`: reads NileCart's OpenAPI 3.0 spec → alg=none auth bypass → BOLA; oracle + test | DONE |
 | R-API-02 | BOLA | §2.4 | ZE | Verified finding vs crAPI | DONE |
-| R-API-03 | Insecure token handling | §2.4 | ZE | Verified finding (JWT) | TODO |
-| R-API-04 | Exposed backend endpoints | §2.4 | ZE | Verified finding | TODO |
+| R-API-03 | Insecure token handling | §2.4 | ZE | `mobile_chain.py`: self-minted alg=none token accepted (CWE-287), oracle + test | DONE |
+| R-API-04 | Exposed backend endpoints | §2.4 | ZE | `llm_chain` C1 step 3: leaked token authenticates `/internal/v1/debug` (test) | DONE |
 | R-CORE-01 | Not a wrapper around CLI scanners; shows intelligence & adaptability | §2; rubric 30% | ZE | Agent code + planner traces | DONE |
 
 ### Attack chain (§3) — graded
 
 | ID | Requirement | Source | Owner | Evidence | Status |
 |---|---|---|---|---|---|
-| R-CHN-01 | Multi-step chain against an **unseen** target with interacting weaknesses | §3 | ZE | Demo vs held-out target variant | WIP |
+| R-CHN-01 | Multi-step chain against an **unseen** target with interacting weaknesses | §3 | ZE | `test_heldout_variant.py` reseeds NileCart (new IDs/canaries): api/workflow/insecure-output adapt fully; web/llm/mobile adapt except the cross-tenant object-id read. Partly done. | WIP |
 | R-CHN-02 | Chain is planned (state carried between links), not back-to-back scans | §3 | ZE | Chain trace in report + SARIF | DONE |
 | R-CHN-03 | Chain spans ≥ 2 of the 4 domains | §7B | ZE | Demo video | DONE |
 | R-CHN-04 | Detect WAF/rate-limit blocking and adapt (timing, encoding, path) | §3 stretch | ZE | Demo vs WAF-proxy target | STRETCH |
@@ -90,7 +93,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-ARC-02 | Track state, tokens, failed attempts across chain links | §4A | ZE | Agent state model | DONE |
 | R-ARC-03 | Context-aware payloads (HTML body / attr / JS / SQL / URL) | §4A | ZE | Reflection-context classifier + tests | DONE |
 | R-ARC-04 | Target interface: raw HTTP + headless browser (+ proxy) | §4B | ZE | `red/tools/` | DONE |
-| R-ARC-05 | Mobile/API traffic & conversational LLM endpoints | §4B | ZE | Adapters | WIP |
+| R-ARC-05 | Mobile/API traffic & conversational LLM endpoints | §4B | ZE | Mobile API routes + chatbot endpoints on NileCart, attacked over HTTP | DONE |
 | R-VER-01 | Programmatic proof: XSS via browser callback | §4C | ZE (HS review) | Oracle unit test | DONE |
 | R-VER-02 | Blind SQLi via boolean/time inference | §4C | ZE | Oracle unit test | DONE |
 | R-VER-03 | Blind SSRF via OOB listener | §4C | ZE | Oracle unit test | DONE |
@@ -146,7 +149,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | B-TEL-05 | Linux telemetry (auth, syslog, auditd) | §2.1 | HS | Parser + tests | DONE |
 | B-TEL-06 | Unified log schema | §4A | HS | `integration/schemas/telemetry_event` | DONE |
 | B-DET-01 | ML/LLM anomaly detection across platforms | §2.2 | HS (ZE review) | `ml.py` IsolationForest + RandomForest; confusion-matrix eval | DONE |
-| B-DET-02 | Automated alert contextualisation | §2.2 | HS | LLM triage output | WIP |
+| B-DET-02 | Automated alert contextualisation | §2.2 | HS | `triage.py`: summary + priority + next step per alert (Groq or offline), severity floor; test | DONE |
 | B-SOAR-01 | Vendor-neutral playbooks (one decision → many vendors) | §2.3, §4C | KE / HS | Adapter interface + FortiGate & Cisco adapters | DONE |
 | B-SOAR-02 | Auto-containment for low-impact actions without human | §2.3 | KE | Playbook test | DONE |
 | B-SIM-01 | ≥ 3 distinct multi-stage attacks: network, Windows/AD, Linux | §2.4; rubric 15% | HS / KE | `blue/attacks/` scripts + demo | DONE |
@@ -171,7 +174,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | B-ARC-02 | Endpoint performance & stealthy persistence/priv-esc coverage | §4A | HS | Report | DONE |
 | B-ARC-03 | ML vs deterministic rules split, justified | §4B | HS | Hybrid engine + report | DONE |
 | B-ARC-04 | Dataset curation: balanced benign vs malicious | §4B | HS | Generator + stats | DONE |
-| B-ARC-05 | LLM/RAG triage mapping alerts to MITRE ATT&CK | §4B | HS | Triage output | WIP |
+| B-ARC-05 | LLM/RAG triage mapping alerts to MITRE ATT&CK | §4B | HS | `triage.py` maps technique to ATT&CK technique+tactic, printed on the demo triage line; test | DONE |
 | B-ARC-06 | FP / self-DoS thresholds (precision, recall, FPR) | §4B | HS | Config + report | DONE |
 | B-ARC-07 | OS-specific containment (Windows/AD vs Linux) | §4C | KE | Adapters | DONE |
 | B-ARC-08 | Human-in-the-loop approval for high-impact actions on high-criticality assets, explanation shown at approval | §4C | KE | Approval UI/API | DONE |
@@ -255,7 +258,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | G-BIA-02 | Validate **RPO** as separate data-loss bound (never empty placeholder) | P-IV | RM | Validator + tests | DONE |
 | G-BIA-03 | Recommend resumption site (Cold/Warm/Hot/Mirrored/Shared) by downtime + budget | P-IV | RM | Recommender | DONE |
 | G-BIA-04 | Audit third-party SLAs for vague/unenforceable terms | P-IV | RS | `governance.audit_sla` + endpoint (test) | DONE |
-| G-BIA-05 | Crisis escalation: CSIRT roles, escalation matrix, GDPR 72 h / PDPL notification timelines | P-IV | RM | Breach-notification draft | WIP |
+| G-BIA-05 | Crisis escalation: CSIRT roles, escalation matrix, GDPR 72 h / PDPL notification timelines | P-IV | RM | `csirt.py` + `GET /api/v1/csirt/escalation`; AAR carries GDPR/PDPL deadlines; test | DONE |
 | G-BIA-06 | Ingest Blue timelines → MTTD/MTTC/MTTR → automated AAR feeding policy updates | P-IV | RM | AAR generator | DONE |
 
 ### Integration (§4) & guardrails (§5)
@@ -300,7 +303,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | I-FAIL-01 | Safe under service interruption, API failure, stale assets, duplicates, bad timestamps, partial availability | §4; 15% | KE | Failure-injection suite | DONE |
 | I-ADV-01 | Closed-loop round: Red evades Blue, Blue detects/contains, GRC updates live | §4 | ZE / HS | Demo | DONE |
 | I-AI-01 | Explain model selection, prompts, context sources, evaluation, failure modes | §5 | ALL | `docs/ai-components.md` | DONE |
-| I-DEMO-01 | One continuous 5-step Purple scenario (GRC → Red → Blue → GRC → trace) | §7 | ALL | Demo script + recording | WIP |
+| I-DEMO-01 | One continuous 5-step Purple scenario (GRC → Red → Blue → GRC → trace) | §7 | ALL | `scripts/demo_live.py` runs the full loop end to end; recording stays team | DONE |
 | I-EVD-01 | Integrated architecture & data-flow diagram | §9 | KE | `docs/architecture.md` | DONE |
 | I-EVD-02 | API contracts, example requests/responses, identifiers, event lifecycle | §9 | KE | `integration/` | DONE |
 | I-EVD-03 | Reproducible E2E scenario with timestamps & correlated records | §9 | KE | Exported run bundle | DONE |

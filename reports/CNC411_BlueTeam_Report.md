@@ -1,248 +1,284 @@
-# CNC 411 — Fundamentals of Cybersecurity
-## Vendor-Agnostic AI-Augmented Blue Team & Automated Defense Pipeline
+# TRIAD Blue Team Pipeline
 
-**Project:** TRIAD — An Integrated AI-Driven Red–Blue–GRC Cybersecurity Platform
-**Course:** CNC 411 · Section 2 · **Instructor:** Dr. Muhammad Hataba · E-JUST
+::: {.sub}
+Vendor-neutral, AI-assisted detection and response for the NileCart lab
+:::
 
-**Team**
+::: {.meta}
+**CNC 411, Fundamentals of Cybersecurity**, Section 2, Fall 2026 · Instructor: Dr. Muhammad Hataba\
+Egypt-Japan University of Science and Technology (E-JUST)
+:::
 
-| Name | Student ID | Role on this module |
+| Team member | Student ID | Area in this project |
 |---|---|---|
-| Habiba Mahmoud Shehata | 320230107 | **Lead** — telemetry normalization, ML detection, XAI, evaluation |
-| Zeyad Mahmoud Elhadad | 320230091 | Secondary reviewer — detection rules |
-| Khaled Hassan Ezz | 320230103 | SOAR adapters, lab, containment |
-| Raneen Mohamed | 320230121 | SOAR & KPI export |
-| Roqaia Ashraf Shehab | 320230125 | — |
+| Habiba Mahmoud Shehata | 320230107 | CNC 411 lead, team leader |
+| Khaled Hassan Ezz | 320230103 | Lab, SOAR vendor adapters, event store |
+| Zeyad Mahmoud Elhadad | 320230091 | Reviewer of the detection rules and ML |
+| Raneen Mohamed | 320230121 | Reviewer of SOAR and KPI export |
+| Roqaia Ashraf Shehab | 320230125 | CNC 419 lead, which uses the incident records |
 
-> **Draft note (remove before submission).** First draft from the working codebase. `[SCREENSHOT: …]`
-> = paste a capture; `[TEAM: …]` = confirm/complete. Target 8–10 pages after screenshots.
+## 1. Overview
 
----
+Company networks mix vendors and operating systems, and an AI detector that returns only a score cannot justify blocking a user. Our pipeline turns logs from different sources into one event format, detects attacks with rules and machine learning, explains every alert, and prepares a containment action that a person must approve when the asset is critical.
 
-## 1. Overview & Objective
+Three results matter most:
 
-Enterprise networks mix vendors and operating systems, and AI detectors that emit a bare confidence
-score cannot justify disruptive containment. We built a **vendor-agnostic pipeline** that normalises
-heterogeneous telemetry into one schema, detects multi-stage attacks with a hybrid rules + ML engine,
-**attaches an evidence-backed explanation to every decision**, evaluates itself with a confusion
-matrix, and contains threats through vendor-neutral SOAR playbooks with human-in-the-loop guardrails.
+- All three multi-stage lab scenarios (network, Windows/Active Directory and Linux) raise the expected alerts.
+- On a deliberately hard labeled dataset, rules alone reach an F1-score of 0.67. The ML detector reaches 0.96, with an important caution explained in section 5.3.
+- In the joint exercise, Blue recognised the Red Team's traffic by its exercise tag. After a human approved the containment, GRC lowered the shop's risk from 25 to 2.5.
 
-The pipeline ingests asset criticality from GRC (CNC 419), correlates tagged Red Team traffic
-(CNC 418) and publishes incident KPIs (MTTD/MTTC/MTTR) back to GRC.
+The lab is simulated in Docker, and containment commands are generated but not executed. Section 8 explains what that means for these results.
 
-## 2. No EVE-NG — the Docker lab (ADR-0001)
+## 2. System architecture
 
-The instructor's 2026-12-14 notice says EVE-NG *may* be used only as the CNC 411 network/victim lab
-and requires everything else reproducible via `docker-compose`; the SRS/handout never mentions
-EVE-NG, requires a `docker-compose.yml`, allows "Fortinet, Cisco, **or open-source firewalls/IDS**"
-as log sources, and asks us to **simulate** the attacks. We therefore chose **not to use EVE-NG**
-(final team decision, 2026-12-24) and provide all required telemetry sources in Docker. We state
-plainly: the FortiGate/Cisco perimeter and the Windows side are **simulated** — format-accurate log
-emitters and a Samba AD domain controller, not physical appliances or a Windows Server VM.
+![Figure 1. How the three course projects connect. This report covers the blue box.](img/architecture.png)
 
-| Source | How |
+Data flows in one direction: vendor log, parser, unified event, detector, explained alert, containment decision, human approval, incident record for GRC. The code is in `blue/app/triad_blue/`.
+
+| Module | What it does |
 |---|---|
-| Linux endpoints | Containers producing auth.log, syslog and auditd-style events |
-| Active Directory | Samba AD domain controller — real Kerberos, so Kerberoasting and password spraying leave genuine logs |
-| Windows events | Parser for Security events (4624/4625/4769/4720…), fed by replayed EVTX samples and generated events |
-| FortiGate / Cisco | Emulator emitting FortiGate- and Cisco ASA-format logs and exposing a FortiOS-style REST API and a Cisco-style CLI |
-| Enforcement | nftables / Suricata container (the spec allows "open-source firewalls/IDS") |
+| `parsers.py`, `schema.py` | Seven parsers that produce one `Event` format |
+| `detect.py` | Six rules and one statistical anomaly check, each with an explanation |
+| `ml.py` | Isolation Forest and Random Forest over 12 features, with SHAP attributions |
+| `dataset.py`, `evaluate.py` | Labeled dataset, confusion matrix and threshold sweep |
+| `triage.py` | Priority, summary and next step for the analyst, from a language model or a fixed rule |
+| `drift.py` | Modified attacks that the detector was not tuned for |
+| `soar.py` | One containment decision, five vendor adapters, approval gate and audit log |
 
-The vendor appliances are **emulated**; because the parsers and SOAR adapters target the real log and
-API formats, pointing them at physical devices is a configuration change, not a rewrite.
-`[TEAM: state this openly in the demo too.]`
+**Workflow across the three courses.** Red tags its traffic with `X-Exercise-Run-ID`. NileCart writes that tag to its access log, and Blue selects the run by it. Blue reads the asset's criticality tier and protection flag from GRC before it acts, then sends the incident and its timings back.
 
-## 3. Architecture
+## 3. Tools and lab
 
-Modules (`blue/app/triad_blue/`): `schema.py` (unified event) · `parsers.py` (FortiGate, Cisco ASA,
-Suricata, Windows, Linux, auditd → unified event) · `detect.py` (hybrid rule + ML detection with
-explanations) · `ml.py` (scikit-learn models + SHAP) · `evaluate.py` (confusion matrix + threshold
-sweep) · `dataset.py` (labeled dataset, clean and hard slices) · `drift.py` (concept-drift handling)
-· `soar.py` (vendor-neutral containment).
-
-The pipeline is a straight line: **raw vendor log → parser → unified `Event` → detector (rules ∪ ML)
-→ explained alert → SOAR intent → human gate → containment → KPI export to GRC**. Every stage speaks
-the one `Event`/alert schema, so adding a new log source means writing one parser, and adding a new
-firewall means writing one SOAR adapter — neither touches the detection logic. This separation is the
-answer to the rubric's "without rewriting core detection logic" requirement.
-
-`[SCREENSHOT: architecture / topology diagram]`
-
-## 4. Answers to the Architectural Questions (Section 4)
-
-### A. Vendor-agnostic telemetry & normalization
-- **Unified schema.** Every parser emits the same `Event` (ts, source_type, category, action,
-  src/dst, user, host, outcome, raw, plus GRC enrichment). Detection never sees the vendor.
-- **High-signal artifacts.** Windows 4769 (Kerberos TGS, Kerberoasting), 4625/4624 (logon
-  failure/success), Linux `auth.log` failures and `sudo`, firewall deny/accept, DNS query names.
-- **Endpoint coverage.** `[TEAM: describe the auditd/Sysmon-style config you run in the lab.]`
-
-### B. AI/ML detection & analyst augmentation
-- **ML vs rules.** Deterministic rules for signatures with clear semantics (password spray =
-  one source → many distinct users, mostly failures; Kerberoasting = burst of RC4 TGS). A
-  statistical anomaly detector for behavioural signals (subdomain-entropy for DNS tunnelling). This
-  split is implemented in `detect.py`.
-- **Dataset curation.** `dataset.py` generates a balanced, reproducible (seeded) set of benign vs
-  malicious windows to train/validate and compute the confusion matrix.
-- **LLM/RAG triage.** `[TEAM: once wired, show alerts mapped to ATT&CK IDs and a generated,
-  explained incident summary. The detection already emits the ATT&CK technique id per alert.]`
-- **FP / self-DoS control.** The threshold is chosen to keep the false-positive rate under a cap, so
-  recall is not bought with a self-inflicted denial of service (`evaluate.best_threshold(max_fpr=…)`).
-
-### C. Modular orchestration & multi-vendor containment (SOAR)
-- **Vendor-neutral abstraction.** One decision ("block_ip", "isolate_host", "disable_account")
-  dispatches to the right adapter (FortiGate REST, Cisco CLI, nftables, Samba-AD, Linux) without the
-  detection logic changing (`soar.py`).
-- **OS-specific containment.** A compromised AD account is disabled via `samba-tool`; a Linux host is
-  isolated differently from a Windows host; a firewall adapter correctly refuses to disable an AD
-  account (routed to the AD adapter instead).
-- **Human-in-the-loop.** High-impact actions (isolate/disable) on protected or high-criticality
-  assets require a named human sign-off, and the detection's explanation is surfaced at the approval
-  moment; everything is written to an audit log.
-
-### D. Adversarial testing & cross-course interoperability
-- **Simulated techniques:** Kerberoasting (T1558.003), Password Spraying (T1110.003), SSH brute force
-  (T1110.001), DNS tunnelling (T1071.004). `[TEAM: add ARP poisoning T1557.002 and a Linux priv-esc
-  T1548 scenario from the lab.]`
-- **Integration.** Consumes GRC asset criticality to weight severity; correlates `X-Exercise-Run-ID`
-  traffic against Red PoCs; exports incidents (`incident_id`, `exercise_run_id`, `target_asset`,
-  `mitre_technique_id`, `mttd_sec`, `mttc_sec`, `mttr_sec`, `containment_action`, `residual_status`)
-  to GRC.
-
-## 5. Explainability & Measurable Detection Performance (Section 3) — mandatory
-
-**Explainability.** Every alert carries an `explanation` object: a summary, a list of evidence items
-(source + detail), the top contributing features, and the rule ids. Confidence is a **separate**
-field — a bare score is never treated as an explanation. Response decisions are logged with the
-approver and reason.
-
-**Confusion matrix (mandatory experimental result).** We evaluate on a balanced labeled dataset of
-300 windows (`dataset.generate(seed=1337)`), scoring each window by the detector's maximum alert
-confidence, with the operating threshold chosen to maximise F1 among genuinely discriminating points
-under a false-positive-rate cap. We report **two slices**, and we treat the harder one as the headline
-result — a perfect score on self-generated data is not a credible claim.
-
-*Clean slice* — every attack trips a rule above threshold and no benign traffic does:
-
-| Metric | Value |
+| Part | Choice |
 |---|---|
-| TP / TN / FP / FN | 153 / 147 / 0 / 0 |
-| Precision / Recall | 1.00 / 1.00 |
-| F1 / Accuracy | 1.00 / 1.00 |
-| False-positive rate | 0.00 |
+| Language and API | Python 3.12, FastAPI |
+| Machine learning | scikit-learn (Isolation Forest, Random Forest), SHAP |
+| Alert triage | Groq, `openai/gpt-oss-120b`, optional, with an offline rule |
+| Log formats parsed | FortiGate, Cisco ASA, Suricata, Windows Security, Linux auth, auditd, NileCart web log |
+| Lab | Docker Compose with an isolated network |
 
-*Hard slice* — the same generator with **evasive, below-threshold attacks** (low-and-slow password
-spray, light kerberoasting) and **attack-shaped benign traffic** (helpdesk password-reset storms,
-CDN long-label DNS) mixed in. This is the result we defend:
+**Why Docker and not EVE-NG.** The course notice says EVE-NG *may* be used as the CNC 411 lab and requires everything else to run from `docker-compose.yml`. The team chose one reproducible Docker setup for all of it. The cost is that the FortiGate, Cisco and Windows sources are format-accurate simulations, not appliances or Windows machines. The proposal also named OpenSearch, Sysmon, Zeek and XGBoost. We replaced them with lighter parts that run on student laptops.
 
-| Metric | Value |
+## 4. Answers to the design questions
+
+### A. Telemetry and normalization
+
+**One schema.** Each parser fills the same fields: time, source type, category, action, addresses, user, host, outcome, and the raw record as evidence. The detector never checks which vendor sent an event.
+
+| Raw log | Unified event |
 |---|---|
-| TP / TN / FP / FN | 98 / 100 / 52 / 50 |
-| Precision / Recall | 0.65 / 0.66 |
-| F1 / Accuracy | 0.66 / 0.66 |
-| False-positive rate | 0.34 (at the max-F1 operating point) |
+| `devname=FG srcip=10.50.30.9 dstip=203.0.113.9 dstport=53 action=deny` | `fortigate`, firewall, deny, 10.50.30.9 to 203.0.113.9:53 |
+| `%ASA-4-106023: Deny tcp src outside:10.50.66.6/5331 dst inside:10.50.20.10/3000` | `cisco_asa`, firewall, deny, 10.50.66.6 to 10.50.20.10:3000 |
+| Event 4769, `svc_sql`, `MSSQLSvc`, encryption `0x17` | `windows`, auth, kerberos_tgs, user svc_sql, host DC01 |
+| `sshd[2211]: Failed password for root from 10.50.66.22` | `linux`, auth, login_failure, user root, host pay-srv |
 
-The threshold sweep shows the trade-off explicitly: raising the threshold from 0.6 to 0.8 cuts the
-false-positive rate from 0.34 to 0.20 but drops recall from 0.66 to 0.49 — the sensitivity-vs-false-
-alarm tension the rubric asks us to confront. The gap between the clean and hard slices is precisely
-the detector's blind spot: rule-based signatures cannot, on confidence alone, separate a helpdesk
-reset storm from a password spray, nor catch an attack deliberately kept under the rule's count.
-Both slices are reproducible from `blue/datasets/evaluation_report.json` (regenerate with the eval
-script; `seed=1337`).
+**High-signal artifacts.** Windows events 4625 and 4624 show failed and successful logons, and 4769 shows Kerberos service tickets. On Linux we use failed SSH logins, sudo commands and changes to cron. On the network we use ARP conflicts and DNS query names.
 
-`[SCREENSHOT: paste the confusion-matrix output and the threshold-sweep table from a run of the eval script]`
+**Endpoint cost and stealth.** We collect only these few event types instead of full process tracing, which keeps the load low. Persistence and privilege escalation on Linux are covered by two auditd records. On Windows, coverage stops at logon and Kerberos events, so registry or WMI persistence would be missed.
 
-**Sensitivity vs false alarms / concept drift.** The drift experiment (`drift.py`) feeds the detector
-modified attack variants it was not tuned on; rather than silently misclassifying, those variants are
-flagged low-confidence or the detector fails safe (holds containment for human review). This is the
-operational mitigation for the hard-slice false negatives above.
+### B. Detection and analyst support
 
-### 5.1 ML detector with explainable attributions (`ml.py`)
+**Rules or ML.** Attacks with a clear signature use rules. Patterns that depend on several weak signals use statistics.
 
-The rule engine is complemented by a real machine-learning detector built with **scikit-learn**: an
-**IsolationForest** for unsupervised anomaly scoring plus a **RandomForestClassifier** trained on the
-labeled windows, over a 12-feature vector (failed/success login counts and ratios, distinct accounts
-and source IPs, RC4-ticket counts, DNS-entropy and query-length statistics, ARP-conflict count, off-
-hours flag). Each prediction carries a **SHAP** attribution naming the features that drove it (with a
-tree impurity-importance fallback when SHAP is not installed), satisfying the XAI requirement for ML
-decisions, not just rule hits. On the balanced set (`build_ml_report.py` → `ml_evaluation_report.json`):
+| Detector | Technique | Trigger |
+|---|---|---|
+| `RULE-PWSPRAY-01` | T1110.003 | One source, 5 or more accounts, 5 or more failures |
+| `RULE-KERBEROAST-01` | T1558.003 | 5 or more service tickets by one user, including weak RC4 |
+| `RULE-SSH-BRUTE-01` | T1110.001 | 8 or more failed SSH logins from one source |
+| `RULE-ARPSPOOF-01` | T1557.002 | ARP address conflicts, with higher confidence if long DNS names follow |
+| `RULE-LINPRIVESC-01` | T1548.003, T1053.003 | sudo abuse or a new cron job, critical after a brute force |
+| `RULE-WEBATTACK-01` | T1190 | Web attack classes from one source, critical at 3 or more |
+| `ANOM-DNS-ENTROPY-01` | T1071.004 | Random-looking subdomains, mean entropy of 3.5 bits or more over 10 or more queries |
 
-| Detector | Precision | Recall | F1 | FPR |
+**Dataset.** `dataset.py` generates labeled windows of benign and malicious activity across Windows and Linux. A fixed seed makes every number in section 5 repeatable.
+
+**Triage with a language model.** `triage.py` gives the model one alert with its evidence and asks for a priority, a one-sentence summary and a next step. The model may raise the priority but never lower it below the level set by the alert's severity, so a critical alert is always P1. Without a key, or if the model fails, a fixed rule fills the same fields. Our container run in section 6 used this offline rule; with a key the model writes them, as the keyed run quoted in section 6 shows. ATT&CK technique IDs come from the detection rules, not from the model, and the triage also maps that technique to its ATT&CK tactic (for example T1190 to Initial Access), shown on the triage line in section 6.
+
+**Avoiding self-inflicted denial of service.** The operating threshold is chosen by F1-score among points with a false-positive rate under a cap of 0.10. If no useful point meets the cap, the evaluation reports the real rate instead of hiding it. That happens for the rules in section 5.
+
+### C. Containment
+
+One decision such as `block_ip` is translated by an adapter for the chosen vendor. These lines come from the SOAR module:
+
+```
+disable_account samba_ad   pending_approval high-impact action on protected/critical asset awaits human sign-off
+disable_account samba_ad   executed         samba-tool user disable svc_sql
+disable_account fortigate  skipped          firewall cannot disable AD account
+block_ip        fortigate  executed         POST /api/v2/cmdb/firewall/address {name:block_10.50.66.22}; policy deny
+block_ip        cisco_asa  executed         configure terminal; access-list OUT deny ip host 10.50.66.22 any
+block_ip        nftables   executed         nft add rule inet filter input ip saddr 10.50.66.22 drop
+isolate_host    linux_host executed         nmcli networking off on app-03
+```
+
+Here `executed` means that the decision passed the policy gate and the vendor command was produced. **The command is not sent to a device.**
+
+**Different systems, different actions.** An Active Directory account is disabled through the domain controller. A Linux host is isolated on the host itself. A firewall refuses an account action.
+
+**Human approval.** Any action on an asset that GRC marks as protected needs a named approver. So does isolating a host or disabling an account on a tier 1 or tier 2 asset. A low-impact block on a tier 3 or 4 asset runs without approval. Every decision goes to an audit log with the time, target, approver, command and the explanation the approver saw.
+
+### D. Attack simulation and integration
+
+Scenario events are generated in vendor formats and pass through the same parsers as any other log. This is the output of `scripts/run_lab_scenarios.py`:
+
+```
+== exercise_run_id: EXR-LAB-DEMO ==
+
+S1 — Network: ARP poisoning + DNS tunnelling
+  ingested 21 normalized events
+  ALERT ANOM-DNS-ENTROPY-01 [high] T1071.004 conf=0.79: 10.50.30.9: mean subdomain entropy 3.57 bits over 14 queries
+  ALERT RULE-ARPSPOOF-01 [high] T1557.002 conf=0.9: ARP MAC conflicts from 10.50.66.20 followed by long-label DNS (likely MITM + exfil)
+
+S2 — Windows/AD: password spraying -> Kerberoasting
+  ingested 19 normalized events
+  ALERT RULE-PWSPRAY-01 [high] T1110.003 conf=0.83: 10.50.66.21 attempted 11 distinct accounts with 10 failures
+  ALERT RULE-KERBEROAST-01 [high] T1558.003 conf=0.95: svc_sql requested 8 service tickets, 8 with RC4 (0x17)
+
+S3 — Linux: SSH brute force -> sudo abuse -> cron persistence
+  ingested 17 normalized events
+  ALERT RULE-SSH-BRUTE-01 [medium] T1110.001 conf=0.78: 10.50.66.22 had 14 failed SSH logins
+  ALERT RULE-LINPRIVESC-01 [critical] T1053.003 conf=0.95: sudo misconfiguration abuse; cron persistence following SSH brute force
+
+All three scenarios detected.
+```
+
+The incident record contains every field in the handout: `incident_id`, `exercise_run_id`, `target_asset`, `mitre_technique_id`, `mttd_sec`, `mttc_sec`, `mttr_sec`, `containment_action` and `residual_status`. If nobody approves, the incident stays `open` and GRC does not lower the risk.
+
+## 5. Explainability and measured performance
+
+### 5.1 Explanations
+
+Each alert stores a summary, a list of evidence, the features that drove it and the rule name. Confidence is a separate field. Figure 2 shows the alert from the joint exercise.
+
+![Figure 2. The incident in the TRIAD console. Each evidence line names the weakness and the path. Captured from run EXR-20261225-RPT1.](img/blue-incident.png)
+
+For rules, the feature weights are fixed values that we set. For the ML detector they are calculated per window with SHAP. This example is a slow password spray with four accounts, which the rule misses because it needs five:
+
+```
+malicious=True  confidence=1.0  method=shap
+n_dns=0.0            +0.1139
+mean_dns_len=0.0     +0.0861
+distinct_users=4.0   +0.0693
+max_dns_entropy=0.0  +0.0602
+```
+
+### 5.2 Confusion matrix for the rules
+
+We evaluated 300 labeled windows twice. The *clean* set has obvious attacks and quiet benign traffic. The *hard* set adds slow attacks that stay under the rule limits, and benign traffic that looks like an attack, such as many new employees mistyping passwords or long names from a content network.
+
+| Set | TP | TN | FP | FN | Precision | Recall | F1 | Accuracy | False-positive rate |
+|---|---|---|---|---|---|---|---|---|---|
+| Clean | 153 | 147 | 0 | 0 | 1.00 | 1.00 | 1.00 | 1.00 | 0.00 |
+| **Hard** | 98 | 100 | 52 | 50 | 0.65 | 0.66 | 0.66 | 0.66 | 0.34 |
+
+The clean result only shows that the rules do what they were written to do. The hard result is the one we stand behind. Raising the threshold trades missed attacks for fewer false alarms:
+
+| Threshold (hard set) | Precision | Recall | F1 | False-positive rate |
 |---|---|---|---|---|
-| Rules only | 0.72 | 0.63 | 0.67 | 0.32 |
-| ML only | 0.99 | 0.92 | 0.95 | 0.01 |
-| **Hybrid (rules ∪ ML, human-gated)** | **1.00** | 0.74 | 0.85 | **0.00** |
+| 0.6 | 0.65 | 0.66 | 0.66 | 0.34 |
+| 0.7 | 0.69 | 0.60 | 0.64 | 0.27 |
+| 0.8 | 0.71 | 0.49 | 0.58 | 0.20 |
+| 0.9 | 0.64 | 0.37 | 0.47 | 0.20 |
 
-The hybrid view is what we run operationally: the ML model recovers attacks the fixed-count rules
-miss, while requiring a rule *or* a high-confidence ML flag before an alert keeps the false-positive
-rate at zero on this set. `[SCREENSHOT: the ML confusion matrix + a SHAP explanation for one alert.]`
+No threshold on rules alone is good enough for automatic blocking. This is why critical assets need human approval.
 
-### 5.2 Detection rules catalogue
+### 5.3 Rules, ML and hybrid
 
-| Rule / anomaly | Technique | Trigger (plain language) |
+We trained on half of 400 hard windows and tested on the other 200. The hybrid takes the higher of the rule score and the ML probability.
+
+| Detector | Threshold | TP | TN | FP | FN | Precision | Recall | F1 | Accuracy | False-positive rate |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Rules only | 0.1 | 71 | 59 | 28 | 42 | 0.72 | 0.63 | 0.67 | 0.65 | 0.32 |
+| ML only | 0.4 | 104 | 87 | 0 | 9 | 1.00 | 0.92 | 0.96 | 0.96 | 0.00 |
+| Hybrid, low-noise point | 1.0 | 83 | 87 | 0 | 30 | 1.00 | 0.73 | 0.85 | 0.85 | 0.00 |
+| Hybrid, sensitive point | 0.7 | 111 | 66 | 21 | 2 | 0.84 | 0.98 | 0.91 | 0.89 | 0.24 |
+
+The hybrid misses only 2 of 113 attacks at its sensitive point, but it inherits false alarms from the rules. At the low-noise point it raises no false alarms and misses 30 attacks. ML alone gives the best balance on this data.
+
+**Caution about the ML score.** The SHAP values above show that the model relies strongly on DNS features, even for a password attack. In our generator, most normal windows contain DNS traffic and most attack windows contain none. The model has partly learned that pattern of the generator, which real traffic would not share. The nine missed attacks were ordinary password sprays that look the same as the benign password-mistake windows. The thresholds were also chosen on the test half, which makes the scores slightly optimistic. We expect lower results on real logs.
+
+### 5.4 Modified attacks
+
+We tested three variants that the rules were not written for.
+
+| Variant | Result | Why it was missed |
 |---|---|---|
-| `RULE-PWSPRAY-01` | T1110.003 | One source fails login across many distinct accounts |
-| `RULE-KERBEROAST-01` | T1558.003 | A principal requests many service tickets, several with weak RC4 (0x17) |
-| `RULE-SSH-BRUTE-01` | T1110.001 | Repeated failed SSH logins from one host |
-| `RULE-ARPSPOOF-01` | T1557.002 | ARP MAC conflicts (raised when paired with tunnelling DNS) |
-| `ANOM-DNS-ENTROPY-01` | T1071.004 | High mean subdomain entropy / long labels = tunnelling |
-| `RULE-LINPRIVESC-01` | T1548.003 / T1053.003 | sudo misconfiguration abuse and cron persistence after a brute-force foothold |
-| `RULE-WEBATTACK-01` | T1190 | ≥3 distinct web-attack classes correlated by `exercise_run_id` (critical) |
+| Password spray on 4 accounts | Not detected | The rule needs 5 accounts |
+| Kerberoasting with AES tickets | Not detected | The rule looks for RC4 |
+| DNS tunnel with ordinary words | Not detected | Entropy stays under 3.5 bits |
 
-Each rule emits the unified alert schema with `explanation{summary, evidence, features}`, a separate
-confidence, the ATT&CK technique and the `exercise_run_id` that ties it back to the Red exercise.
+The rules miss all three. The outcome is safe in one sense: no alert means no disruptive action. It is still a missed attack. In the closed-loop exercise GRC is told that the variant got through and raises the remaining risk of the domain controller from 7.0 to 10.5. The trained ML detector does catch slow sprays of the same shape, as section 5.1 shows.
 
-### 5.3 Vendor-neutral SOAR & OS-specific containment
+## 6. Execution evidence
 
-`soar.py` exposes one containment intent ("block IP", "isolate host", "disable account") and
-dispatches to the right adapter — **FortiGate** REST, **Cisco** CLI, **nftables**, **Samba AD**
-(`samba-tool`) or **Linux** — so detection logic never changes when the vendor does. Every tier-1/2
-action passes a **human-in-the-loop** approval gate (the approver and reason are logged); low-impact
-actions on tier-3 assets can auto-execute. KPIs (MTTD/MTTC/MTTR, containment_action, residual_status)
-are exported to GRC on the frozen incident schema.
+This is the Blue part of the joint run on 25 December 2026. NileCart and GRC ran as local processes, and Blue read NileCart's real access log.
 
-### 5.4 Limitations & threats to validity
+```
+== [2/3] Blue: ingest target log + detect ==
+   ingested 25 web events for EXR-20261225-RPT1
+   ALERT RULE-WEBATTACK-01 [critical] T1190 conf=0.97: 127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261225-RPT1)
+   AI triage (offline/offline): P1 — 127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261225-RPT1)
+      ATT&CK: T1190 Exploit Public-Facing Application (Initial Access)
+      recommended: Page on-call now; isolate the affected asset and preserve evidence.
+== [3/3] Blue SOAR: contain with human approval, then GRC closes the loop ==
+   SOAR executed via fortigate, approved by SOC analyst (test run)
+   emulated command: POST /api/v2/cmdb/firewall/address {name:block_127.0.0.1}; policy deny
+   GRC risk AST-WEB-SHOP after incident: residual 2.5 (Low)
+   AAR INC-2A110E59157E: GDPR notification deadline 2026-12-28T17:52:43.915270Z
+```
 
-- Rule thresholds are tuned to the synthetic generator; an attacker who stays under them evades the
-  rules (the hard-slice false negatives) — this is why the ML detector and the fail-safe drift
-  handling exist, and we state the residual risk rather than hide it.
-- The ML scores are strong on this balanced synthetic set; real traffic is far more imbalanced, so we
-  present the hybrid, human-gated operating point rather than the headline ML numbers as the claim.
-- The Windows and perimeter telemetry is simulated (format-accurate), so timing artefacts of real
-  appliances are not represented.
+**With the Groq key set.** On a team machine with a key (run EXR-20261225-GA7K, 25 December), the triage was written by `openai/gpt-oss-120b`. The source IP is the Docker bridge address because the agent ran inside the lab network:
 
-## 6. Guardrails (Section 6)
+```
+AI triage (groq/model): P1 — Critical: 172.24.0.1 executed eight distinct web-app attack classes against NileCart, including BOLA, SQLi auth bypass, SSRF, privilege escalation, and XSS.
+   ATT&CK: T1190 Exploit Public-Facing Application (Initial Access)
+   recommended: Block the offending IP and initiate web-application incident response.
+```
 
-All simulation, ingestion and containment run on the isolated Docker network; containment rules are
-never bridged to the university network; a protected-asset list and the human-in-the-loop gate stop
-the pipeline disrupting legitimate users or critical services.
+The severity floor still applies, so the model could not have made this less urgent than P1.
 
-## 7. Evaluation & Testing
+Both timings in this run are about 0.1 seconds. They measure a script that detects right after the attack ends with the approver's name already supplied. They do not represent a human response time. No recovery step was performed, so MTTR is empty and not reported as zero.
 
-16 unit tests: the four parsers, each detector (with negative cases, e.g. one user's repeated
-failures are **not** flagged as spraying, and normal domains do **not** trigger the DNS-tunnel
-anomaly), the confusion-matrix maths, FPR-capped threshold selection, SOAR routing, and the approval
-gate. `[SCREENSHOT: pytest run.]`
+## 7. Safety limits
 
-## 8. Deployment & User Guide
+The lab network is internal, and nothing in the pipeline connects to a real firewall or to the university network. GRC marks critical services as protected, and Blue cannot act on them without approval. An uncertain detection never becomes an automatic action on a critical asset.
+
+## 8. Limitations
+
+- **Simulated sources.** Logs for the three scenarios are generated. A Samba domain controller is defined in the lab profile, but we did not collect logs from it for these results.
+- **Simulated containment.** The adapters return the vendor command. Sending it to a device still needs credentials and a client for each vendor.
+- **The web detector relies on the application's log.** NileCart records what it noticed in a `note` field, for example `ssrf_internal_hit`, and the parser uses it. A production system would need its own web firewall or request inspection.
+- **The ML detector is evaluated offline.** The joint demo uses the rules and the anomaly check.
+- **Severity is not weighted by asset tier.** Criticality from GRC controls the approval gate, but does not change the alert's severity.
+- **Alerts for a chain are grouped.** One incident covers the whole exercise run and is recorded against the web shop, so the chatbot's risk is not lowered by it.
+
+## 9. Testing
+
+38 automated tests cover the Blue pipeline, out of 169 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
+
+## 10. Deployment and user guide
+
 ```bash
-cp .env.example .env && docker compose --profile lab up --build
+pip install -r red/requirements.txt -r blue/requirements.txt    # add shap for SHAP values
+python scripts/run_lab_scenarios.py                    # three scenarios, no Docker needed
+PYTHONPATH=blue/app python blue/datasets/build_ml_report.py     # section 5.3
+cp .env.example .env && docker compose up -d --build
+python scripts/demo_live.py                            # joint exercise, asks for an approver
+docker compose --profile lab up                        # optional lab containers
 python -m pytest blue -q
 ```
-`[TEAM: expand with the lab bring-up and attack-replay commands.]`
 
-## 9. Division of Work
-The Blue pipeline is led by Habiba. Each member can explain and defend their part in the oral examination.
+On Windows, `scripts\demo.ps1 lab` and `scripts\demo.ps1 live` run the same steps. The `.env` file holds the optional model settings: `LLM_PROVIDER`, `LLM_MODEL` and `LLM_API_KEY`. Incidents can be read back with `curl http://127.0.0.1:8019/api/v1/incidents`.
 
-| Member | ID | CNC 411 contribution |
-|---|---|---|
-| **Habiba Mahmoud Shehata** (lead) | 320230107 | Detection engine and explainable alerts, telemetry parsers, the ML detector (scikit-learn IsolationForest + RandomForest) with SHAP feature attributions, the labeled dataset and confusion-matrix evaluation (clean + hard slices), concept-drift handling; submission owner. |
-| Khaled Hassan Ezz | 320230103 | Vendor-neutral SOAR adapters and human-in-the-loop containment, the isolated-network safety boundary, exercise-run correlation. |
-| Zeyad Mahmoud Elhadad | 320230091 | Review of detections against the Red PoCs (what each attack should trigger); web-exploitation detector. |
-| Raneen Mohamed | 320230121 | Asset-criticality weighting of alert severity; MTTD/MTTC/MTTR export to GRC. |
-| Roqaia Ashraf Shehab | 320230125 | ATT&CK technique mapping of alerts; dataset curation review. |
+## 11. Division of work
 
-`[TEAM: adjust the per-member wording to match your actual task-board split before submitting.]`
+Ownership follows our signed team contract of 25 November 2026. Every member must be able to explain the whole project.
 
-## Appendix — Requirement traceability
-See `docs/requirements-traceability.md` (IDs B-*).
+| Member | Responsibility in CNC 411 |
+|---|---|
+| Habiba Mahmoud Shehata (lead) | Normalization, ML detection, explainability, confusion-matrix evaluation, submission |
+| Khaled Hassan Ezz | Virtual lab, SOAR vendor adapters, event store, CI |
+| Zeyad Mahmoud Elhadad | Second reviewer of detection rules and ML, source of the tagged attack traffic |
+| Raneen Mohamed | Second reviewer of SOAR and KPI export |
+| Roqaia Ashraf Shehab | Governance rules for the Blue model (ISO 42001 register) |
+
+**Use of AI assistants.** An AI coding assistant (Claude Code) was used to write code, tests and drafts of this report.

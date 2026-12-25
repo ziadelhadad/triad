@@ -23,9 +23,20 @@ NileCart `:8020`, n8n `:5678` (glue profile).
 ```bash
 ./scripts/demo_live.sh
 ```
-This starts NileCart, runs the real Red chain (XSS → SQLi → BOLA → negative-qty checkout, each
-step proven by its oracle), then feeds NileCart's access log through the Blue pipeline and prints
-the correlated critical T1190 alert — the GRC→Red→Blue→GRC loop against a live service.
+This starts NileCart and GRC and then:
+1. **LLM planner** (`[0/3]`) — the Red agent asks the configured model (Groq by default; put the key
+   in `.env` as `LLM_API_KEY=...`) to prioritise attack vectors. The line prints the provider, so it
+   doubles as a one-line proof the Groq key works. With no key it falls back to a deterministic plan.
+2. **Three oracle-verified Red chains** run in the planner's order and each finding is sent to GRC:
+   - **web** (`live_chain`): XSS → SQLi → BOLA → negative-qty checkout
+   - **api** (`api_chain`): SSRF → mass-assignment privilege escalation → CORS → clickjacking
+   - **llm** (`llm_chain`): indirect prompt injection → secret leak → internal access → BOLA
+3. **Blue** — NileCart's access log is fed through the Blue pipeline; the correlated critical T1190
+   alert is printed and a human approves the (emulated) containment, which is sent to GRC.
+
+Watch the risk move on http://127.0.0.1:8019/dashboard. Flag `--web-only` runs just the web chain
+(skipping api + llm). GRC keeps events in memory: run
+`docker compose restart grc-api` before each repeat run.
 
 ## Telemetry sources (CNC 411) without EVE-NG
 - **Web attacks**: NileCart emits JSON access logs → `parse_web_access` → web-exploitation detector.
@@ -48,7 +59,7 @@ powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 lab
 #   S2 ... ALERT RULE-PWSPRAY-01 [high] T1110.003 ; RULE-KERBEROAST-01 [high] T1558.003
 #   S3 ... ALERT RULE-SSH-BRUTE-01 [medium] T1110.001 ; RULE-LINPRIVESC-01 [critical] T1053.003
 
-# the live web Purple demo (start the target first):
+# the live Purple demo (start NileCart and GRC first; add --llm for the chatbot attack):
 powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 up
 powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 live
 ```

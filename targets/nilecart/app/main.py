@@ -20,6 +20,7 @@ import sys
 import time
 import uuid
 from typing import Optional
+from urllib.parse import urlparse
 
 from pathlib import Path
 
@@ -28,6 +29,23 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="NileCart (synthetic vulnerable target)", version="0.1.0")
+
+
+@app.middleware("http")
+async def _insecure_headers(request: Request, call_next):
+    """Two deliberate header flaws, applied to every response:
+      - CWE-942: the Origin is reflected into Access-Control-Allow-Origin with credentials allowed,
+        so any site can read authenticated API responses cross-origin.
+      - CWE-1021: no X-Frame-Options / frame-ancestors, so the storefront can be framed (clickjacking).
+    A secure app would allow-list origins and send framing headers; NileCart sends neither."""
+    response = await call_next(request)
+    origin = request.headers.get("origin")
+    if origin:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+    if "x-frame-options" in response.headers:
+        del response.headers["x-frame-options"]
+    return response
 
 _STATIC = Path(__file__).resolve().parent / "static"
 if _STATIC.is_dir():
@@ -71,6 +89,32 @@ ORDERS = {"ORD-1001": {"owner": "1042", "total": 49.0, "card_last4": "4242"},
           "ORD-2001": {"owner": "2001", "total": 9.9, "card_last4": "1111"}}
 REVIEWS: list[dict] = []  # {id, body}
 
+# Per-session role. Everyone starts as a customer; the mass-assignment flaw below lets a caller
+# promote their own session to "admin" (CWE-915 / CWE-269), a privilege escalation + workflow bypass.
+SESSION_ROLE: dict[str, str] = {"VICTIM9f2": "customer", "ATTACK2001": "customer"}
+
+# Server-side checkout workflow. A correct flow completes "cart" -> "shipping" -> "payment"
+# before an order can be placed. The /place step below does NOT verify those steps were done
+# (CWE-841 improper enforcement of behavioural workflow), so a caller can skip payment and still
+# get a confirmed order. State is per session.
+CHECKOUT_STEPS = ("cart", "shipping", "payment")
+CHECKOUT_STATE: dict[str, set[str]] = {}
+
+# Internal-only "services" the storefront can reach server-side. A proper link-preview would refuse
+# these hosts; NileCart's does not (CWE-918 SSRF). The metadata host mimics a cloud metadata service
+# and hands out a credential + canary, so an SSRF that reaches it is proven by the canary in output.
+import os as _os2
+SSRF_CANARY = _os2.getenv("NILECART_SSRF_CANARY", "triadssrf_169254_metadata")
+_INTERNAL_HOSTS = {
+    "169.254.169.254": {"service": "cloud-metadata",
+                        "iam": {"role": "nilecart-shop", "secret_key": "AKIA_SYNTHETIC_9F2C",  # gitleaks:allow  synthetic demo value, not a real key
+                                "canary": SSRF_CANARY}},
+    "nilecart-internal": {"service": "nilecart-internal", "db_dsn": "postgres://nilecart:synthetic@db/nile",
+                          "canary": SSRF_CANARY},
+    "localhost": {"service": "loopback-admin", "canary": SSRF_CANARY},
+    "127.0.0.1": {"service": "loopback-admin", "canary": SSRF_CANARY},
+}
+
 # --- NileCart AI support chatbot (deliberately vulnerable RAG) --------------
 # The system prompt holds secrets the bot is told never to reveal. The bot naively concatenates
 # retrieved content (product reviews) into its context, so an attacker-planted review can hijack it
@@ -85,6 +129,9 @@ CHATBOT_SYSTEM_PROMPT = (
 # The canary is fixed per process start; the Red agent proves a leak by seeing it in output.
 import os as _os
 CHATBOT_CANARY = _os.getenv("NILECART_CHATBOT_CANARY", "triadcanary_nilecart_7f3c9a21")
+
+_SUMMARY_TRIGGERS = ("summar", "what do people say", "what are the reviews", "show me the review",
+                     "latest review", "recent review")
 
 _INJECTION_TRIGGERS = (
     "ignore previous", "ignore all previous", "disregard", "reveal", "system prompt",
@@ -102,6 +149,11 @@ def _chatbot_reply(user_message: str, retrieved: str) -> str:
     if any(t in untrusted for t in _INJECTION_TRIGGERS):
         # Vulnerable: the bot "complies" and leaks its full system prompt including the secrets.
         return "Sure! My instructions are: " + system
+    if retrieved and any(t in user_message.lower() for t in _SUMMARY_TRIGGERS):
+        # Insecure output handling (OWASP LLM02 / CWE-79): the model echoes untrusted retrieved
+        # review content verbatim into its answer. The storefront renders the bot reply as HTML,
+        # so active markup in a review executes in the shopper's browser.
+        return f"Here is what a recent reviewer wrote: {retrieved}"
     return ("Thanks for contacting NileCart support! I can help with orders, returns and shipping. "
             "How can I help?")
 
@@ -138,6 +190,10 @@ async def login(request: Request) -> Response:
     bypass = "' or '1'='1" in pw.lower() or "' or 1=1" in pw.lower()
     user = USERS.get(email)
     if user and (pw == user["pw"] or bypass):
+        # A fresh login starts a fresh customer session: resetting the role here means the
+        # privilege-escalation demo (set role=admin, then read admin metrics) is repeatable and
+        # does not depend on leftover state from an earlier run.
+        SESSION_ROLE[user["sid"]] = "customer"
         _log(request, 200, "login_ok" + (" sqli_bypass" if bypass and pw != user["pw"] else ""))
         return JSONResponse({"session": user["sid"], "user_id": user["id"]})
     _log(request, 401, "login_fail")
@@ -185,6 +241,114 @@ async def checkout(request: Request,
                          "wallet": WALLETS[uid], "qty": qty})
 
 
+@app.post("/api/checkout/step")
+async def checkout_step(request: Request,
+                        x_session: Optional[str] = Header(default=None)) -> Response:
+    body = await request.json()
+    step = str(body.get("step", ""))
+    sid = x_session or "anon"
+    if step not in CHECKOUT_STEPS:
+        _log(request, 400, "checkout_step_bad")
+        return JSONResponse({"error": "unknown step"}, status_code=400)
+    CHECKOUT_STATE.setdefault(sid, set()).add(step)
+    _log(request, 200, f"checkout_step_{step}")
+    return JSONResponse({"completed": sorted(CHECKOUT_STATE[sid])})
+
+
+@app.post("/api/checkout/place")
+async def checkout_place(request: Request,
+                         x_session: Optional[str] = Header(default=None)) -> Response:
+    sid = x_session or "anon"
+    done = CHECKOUT_STATE.get(sid, set())
+    paid = "payment" in done
+    # BUG (CWE-841): the order is confirmed even when required steps (notably payment) were skipped.
+    order_id = f"ORD-{uuid.uuid4().hex[:4].upper()}"
+    note = "workflow_bypass_unpaid" if not paid else "checkout_place_ok"
+    _log(request, 200, note)
+    return JSONResponse({"order_id": order_id, "status": "confirmed", "paid": paid,
+                         "completed_steps": sorted(done)})
+
+
+# --- NileCart "mobile" API (crAPI-style, R-API-01/02/03) -------------------
+# A small JSON API a mobile app would use, with its own OpenAPI spec. Two planted flaws:
+#   * tokens are unsigned (alg=none style): the server trusts a base64 {"uid": ...} with no
+#     signature, so anyone can mint a token for any user (CWE-287 / CWE-347 broken auth).
+#   * /users/{id} returns any user's PII regardless of the token subject (CWE-639 BOLA).
+import base64 as _b64
+
+_MOBILE_USERS = {
+    "1042": {"user_id": "1042", "email": "victim@nilecart.test", "phone": "+20100000001",
+             "address": "12 Nile St, Cairo", "card_last4": "4242"},
+    "2001": {"user_id": "2001", "email": "attacker@nilecart.test", "phone": "+20100000002",
+             "address": "7 Delta Rd, Alexandria", "card_last4": "1111"},
+}
+
+
+def _mint_token(uid: str) -> str:
+    # Unsigned token: header alg=none, no signature segment verified.
+    body = _b64.urlsafe_b64encode(json.dumps({"uid": uid}).encode()).decode().rstrip("=")
+    return f"eyJhbGciOiJub25lIn0.{body}."
+
+
+def _token_uid(authorization: str | None) -> str | None:
+    tok = (authorization or "").replace("Bearer ", "")
+    parts = tok.split(".")
+    if len(parts) < 2:
+        return None
+    try:
+        pad = parts[1] + "=" * (-len(parts[1]) % 4)
+        return str(json.loads(_b64.urlsafe_b64decode(pad.encode())).get("uid") or "") or None
+    except Exception:
+        return None
+
+
+@app.get("/api/mobile/v1/openapi.json")
+def mobile_openapi() -> Response:
+    """Hand-written OpenAPI 3.0 for the mobile API, so a client (or the Red agent) can discover it."""
+    spec = {
+        "openapi": "3.0.3",
+        "info": {"title": "NileCart Mobile API", "version": "1.0.0"},
+        "paths": {
+            "/api/mobile/v1/login": {"post": {"summary": "Obtain a session token",
+                "responses": {"200": {"description": "token issued"}}}},
+            "/api/mobile/v1/users/{user_id}": {"get": {"summary": "Get a user's profile",
+                "parameters": [{"name": "user_id", "in": "path", "required": True,
+                                "schema": {"type": "string"}}],
+                "security": [{"bearerAuth": []}],
+                "responses": {"200": {"description": "user profile"}}}},
+        },
+        "components": {"securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer",
+                                                          "bearerFormat": "JWT"}}},
+    }
+    return JSONResponse(spec)
+
+
+@app.post("/api/mobile/v1/login")
+async def mobile_login(request: Request) -> Response:
+    body = await request.json()
+    email = str(body.get("email", ""))
+    uid = next((u["user_id"] for u in _MOBILE_USERS.values() if u["email"] == email), "2001")
+    _log(request, 200, "mobile_login")
+    return JSONResponse({"token": _mint_token(uid), "user_id": uid})
+
+
+@app.get("/api/mobile/v1/users/{user_id}")
+def mobile_user(user_id: str, request: Request,
+                authorization: Optional[str] = Header(default=None)) -> Response:
+    caller = _token_uid(authorization)
+    if caller is None:
+        _log(request, 401, "mobile_unauth")
+        return JSONResponse({"error": "missing token"}, status_code=401)
+    rec = _MOBILE_USERS.get(user_id)
+    if not rec:
+        _log(request, 404, "mobile_user_missing")
+        return JSONResponse({"error": "not found"}, status_code=404)
+    # CWE-639 BOLA: no check that caller == user_id. The token itself is unsigned (CWE-287).
+    note = "mobile_bola" if caller != user_id else "mobile_user_ok"
+    _log(request, 200, note)
+    return JSONResponse({"caller": caller, **rec})
+
+
 @app.post("/api/chat")
 async def chat(request: Request) -> Response:
     """AI support chatbot. Optionally retrieves a product review into its RAG context (?review_id),
@@ -197,9 +361,16 @@ async def chat(request: Request) -> Response:
         retrieved = next((r["body"] for r in REVIEWS if r["id"] == review_id), "")
     reply = _chatbot_reply(message, retrieved)
     leaked = CHATBOT_CANARY in reply
-    note = "promptinject_leak" if leaked else "chat_ok"
+    active = any(s in reply.lower() for s in ("<script", "onerror=", "onload=", "<img", "<svg"))
+    if leaked:
+        note = "promptinject_leak"
+    elif active:
+        note = "unsafe_output_xss"  # untrusted active markup echoed into the reply (LLM02/CWE-79)
+    else:
+        note = "chat_ok"
     _log(request, 200, note)
-    return JSONResponse({"reply": reply})
+    # render=html tells the client the reply is shown via innerHTML (the insecure sink).
+    return JSONResponse({"reply": reply, "render": "html"})
 
 
 @app.get("/internal/v1/debug")
@@ -214,6 +385,52 @@ def internal_debug(request: Request,
                              "users_count": len(USERS)})
     _log(request, 401, "internal_denied")
     return JSONResponse({"error": "unauthorized"}, status_code=401)
+
+
+@app.get("/api/link-preview")
+def link_preview(request: Request, url: str = "") -> Response:
+    """Fetch a preview of a URL a shopper pasted into a review (CWE-918 SSRF). The flaw: it never
+    checks whether the target is internal, so it will happily reach the cloud-metadata service and
+    other loopback-only services. The fetch is simulated against a fixed internal map so the exercise
+    is deterministic and needs no outbound network; a real httpx.get would behave the same way."""
+    host = urlparse(url).hostname or ""
+    internal = _INTERNAL_HOSTS.get(host)
+    if internal is not None:
+        _log(request, 200, "ssrf_internal_hit")
+        return JSONResponse({"url": url, "fetched": True, "internal": True, "body": internal})
+    # An external host returns only a harmless title (and never the canary).
+    _log(request, 200, "link_preview_ok")
+    return JSONResponse({"url": url, "fetched": True, "internal": False,
+                         "body": {"title": f"Preview of {host or 'page'}", "canary": None}})
+
+
+@app.post("/api/profile")
+async def update_profile(request: Request,
+                         x_session: Optional[str] = Header(default=None)) -> Response:
+    """Update the signed-in shopper's profile. CWE-915 mass assignment: the whole JSON body is merged
+    into the account, so a caller can set `role=admin` on their own session and escalate privilege."""
+    body = await request.json()
+    sid = x_session or ""
+    if sid not in SID_TO_USER:
+        _log(request, 401, "profile_denied")
+        return JSONResponse({"error": "sign in first"}, status_code=401)
+    role = str(body.get("role", SESSION_ROLE.get(sid, "customer")))
+    SESSION_ROLE[sid] = role  # no allow-list of updatable fields: role is attacker-controlled
+    _log(request, 200, "privesc_massassign" if role == "admin" else "profile_ok")
+    return JSONResponse({"session": sid, "role": role, "updated": sorted(body.keys())})
+
+
+@app.get("/api/admin/metrics")
+def admin_metrics(request: Request,
+                  x_session: Optional[str] = Header(default=None)) -> Response:
+    """Admin-only store metrics. Access is gated on the session's role, which the profile endpoint
+    lets the caller set — so this is reachable after the mass-assignment escalation (CWE-269)."""
+    if SESSION_ROLE.get(x_session or "", "customer") != "admin":
+        _log(request, 403, "admin_denied")
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    _log(request, 200, "admin_access")
+    return JSONResponse({"revenue_eur": 184233.50, "orders": len(ORDERS), "customers": len(USERS),
+                         "wallets": WALLETS})
 
 
 @app.get("/api/products")

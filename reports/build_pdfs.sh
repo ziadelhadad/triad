@@ -2,33 +2,25 @@
 # Build the submission PDFs from Markdown. Requires: pandoc + weasyprint.
 #   pip install weasyprint && sudo apt-get install -y pandoc
 # Submission names: the team has no numeric team ID, so files are named TRIAD_CNC###_Report.pdf.
+# Usage: bash reports/build_pdfs.sh [name filter]     e.g. bash reports/build_pdfs.sh CNC4
 set -euo pipefail
-cd "$(dirname "$0")/.."
-OUT="reports/pdf"; mkdir -p "$OUT"
-CSS="$OUT/style.css"
-cat > "$CSS" <<'CSSEOF'
-@page { size: A4; margin: 2cm; @bottom-center { content: counter(page) " / " counter(pages); color:#888; font-size:9pt; } }
-body { font: 10.5pt/1.5 "DejaVu Sans", sans-serif; color:#1a1a1a; }
-h1 { font-size:19pt; color:#0b3d66; border-bottom:2px solid #0b3d66; padding-bottom:4px; }
-h2 { font-size:13pt; color:#0b3d66; margin-top:1.1em; }
-h3 { font-size:11pt; color:#333; }
-table { border-collapse:collapse; width:100%; font-size:9pt; margin:0.6em 0; }
-th,td { border:1px solid #bbb; padding:4px 6px; text-align:left; vertical-align:top; }
-th { background:#eef3f8; }
-code { background:#f2f4f7; padding:1px 3px; border-radius:3px; font-size:9pt; }
-pre { background:#f6f8fa; padding:8px; border-radius:5px; font-size:8.5pt; overflow:hidden; }
-blockquote { border-left:3px solid #d29922; background:#fff8e6; padding:6px 10px; color:#5a4a1a; }
-CSSEOF
+cd "$(dirname "$0")"
 declare -A MAP=(
-  [CNC418_RedTeam_Report.md]="TRIAD_CNC418_Report.pdf"
-  [CNC411_BlueTeam_Report.md]="TRIAD_CNC411_Report.pdf"
-  [CNC419_GRC_Report.md]="TRIAD_CNC419_Report.pdf"
-  [../docs/submission/SRS.md]="TRIAD_SRS.pdf"
-  [../docs/submission/Business_Model_Canvas.md]="TRIAD_Business_Model_Canvas.pdf"
-  [Bonus_Integration_WriteUp.md]="TRIAD_Bonus_Integration.pdf"
+  [CNC418_RedTeam_Report.md]="TRIAD_CNC418_Report"
+  [CNC411_BlueTeam_Report.md]="TRIAD_CNC411_Report"
+  [CNC419_GRC_Report.md]="TRIAD_CNC419_Report"
+  [../docs/submission/SRS.md]="TRIAD_SRS"
+  [../docs/submission/Business_Model_Canvas.md]="TRIAD_Business_Model_Canvas"
+  [Bonus_Integration_WriteUp.md]="TRIAD_Bonus_Integration"
 )
+fail=0
 for src in "${!MAP[@]}"; do
-  out="$OUT/${MAP[$src]}"
-  pandoc "reports/$src" -o "$out" --pdf-engine=weasyprint --css="$CSS" --metadata title="" 2>/dev/null \
-    && echo "built $out" || echo "FAILED $src"
+  name="${MAP[$src]}"
+  [[ "$name" == *"${1:-}"* ]] || continue
+  html="$(mktemp -p . --suffix=.html)"   # beside the images, so relative paths resolve
+  if pandoc "$src" -s --css=pdf/style.css --metadata pagetitle="$name" -o "$html" \
+     && weasyprint -q "$html" "pdf/$name.pdf"; then echo "built reports/pdf/$name.pdf"
+  else echo "FAILED $src" >&2; fail=1; fi
+  rm -f "$html"
 done
+exit $fail

@@ -1,4 +1,4 @@
-/* NileCart storefront SPA.
+/* NileCart storefront.
  *
  * IMPORTANT (exercise target): this app is DELIBERATELY vulnerable and must stay that way.
  *  - Product reviews are injected with innerHTML on purpose -> stored XSS (CWE-79).
@@ -9,360 +9,267 @@
  * Do not "fix" these here; they are the findings the Red agent proves and Blue detects.
  */
 const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const api = (p, opts) => fetch(p, opts).then(r => r.json());
-const money = n => "$" + Number(n).toFixed(2);
+const post = (p, body, headers = {}) => fetch(p, { method: "POST",
+  headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+const money = n => (n < 0 ? "-$" : "$") + Math.abs(Number(n)).toFixed(2);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const state = { products: [], cart: JSON.parse(localStorage.getItem("nc_cart") || "[]"),
-                session: localStorage.getItem("nc_sid") || "", lastReviewId: null };
+  session: localStorage.getItem("nc_sid") || "", lastReviewId: null };
 
-/* ---------- product artwork (inline SVG, no external images) ---------- */
-function art(hue, w = 600, h = 450) {
-  const a = `hsl(${hue} 85% 66%)`, b = `hsl(${(hue + 40) % 360} 80% 46%)`;
-  return `data:image/svg+xml,` + encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}'>
-      <defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>
-        <stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs>
-      <rect width='${w}' height='${h}' fill='url(#g)'/>
-      <circle cx='${w*0.76}' cy='${h*0.26}' r='${h*0.34}' fill='rgba(255,255,255,0.16)'/>
-      <rect x='${w*0.16}' y='${h*0.46}' width='${w*0.52}' height='${h*0.3}' rx='22' fill='rgba(255,255,255,0.22)'/>
-      <rect x='${w*0.16}' y='${h*0.3}' width='${w*0.3}' height='${h*0.1}' rx='10' fill='rgba(255,255,255,0.28)'/>
-    </svg>`);
-}
+/* Backdrop, ink and extra specs per product. Pictures are rendered by targets/nilecart/art/render.py. */
+const LOOK = {
+  "P-1": ["#ffd3bf", "#4a0f06", [["Battery", "30 hours"], ["Fit", "Over-ear"], ["Connection", "Wireless"]]],
+  "P-2": ["#bcd3ff", "#0c1f66", [["Switches", "Hot-swappable"], ["Frame", "Aluminium"], ["Lighting", "RGB"]]],
+  "P-3": ["#ffd65c", "#2a1d00", [["Video", "4K at 60 fps"], ["Framing", "Automatic"], ["Privacy", "Built-in shutter"]]],
+  "P-4": ["#f6c1d0", "#4d0a22", [["Keeps warm", "All day"], ["Base", "Heated"]]],
+  "P-5": ["#c3dccb", "#0d3324", [["Material", "Aluminium"], ["Folds to", "1.5 cm"]]],
+  "P-6": ["#8c1c3a", "#ffe3dd", [["Noise cancelling", "Hybrid"], ["Case", "Charges wirelessly"]]],
+  "P-7": ["#1a3a8f", "#fff1cf", [["Light", "Full-spectrum LED"], ["Base", "Wireless charging"]]],
+  "P-8": ["#ff9a5c", "#3a1100", [["Capacity", "1 TB"], ["Speed", "1050 MB/s"], ["Connector", "USB-C"], ["Body", "Shock-resistant"]]],
+};
+const look = id => LOOK[id] || ["#e8e2d5", "#17130d", []];
+const tint = id => `--t:${look(id)[0]};--ti:${look(id)[1]}`;
+const pic = id => `/static/img/${encodeURIComponent(id)}.webp`;
+const find = id => state.products.find(p => p.id === id);
+const rating = p => `<div class="rating"><span class="rate" style="--p:${p.rating * 20}%"></span>${p.rating} out of 5</div>`;
 
-/* ---------- small helpers ---------- */
 function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.hidden = false;
-  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2200);
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200);
 }
-function saveCart() {
-  localStorage.setItem("nc_cart", JSON.stringify(state.cart));
-  const n = state.cart.reduce((s, i) => s + i.qty, 0);
-  const c = $("#cartCount"); c.textContent = n; c.hidden = n === 0;
-}
-function stars(r) { const f = Math.round(r); return "★".repeat(f) + "☆".repeat(5 - f); }
-function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 
 /* ---------- views ---------- */
+const tile = (p, cls = "") => `<article class="tile ${cls}" style="${tint(p.id)}">
+  <img src="${pic(p.id)}" alt="" width="960" height="960" data-pic="${p.id}">
+  <h3>${esc(p.name)}</h3><a href="#/product/${p.id}" aria-label="${esc(p.name)}"></a>
+  <div class="buy"><b>$${p.price}</b><button data-add="${p.id}" aria-label="Add ${esc(p.name)} to cart">Add</button></div></article>`;
+
 function viewHome() {
-  const picks = state.products.slice(0, 4);
-  return `
-  <section class="hero">
-    <h1>Smart gear for a calmer, faster desk.</h1>
-    <p>Audio, keyboards and desk essentials — engineered by NileCart. Free shipping on the lab network.</p>
-    <a class="btn btn-primary" href="#/shop">Shop the catalogue →</a>
-    <div class="hero-badges">
-      <span class="hero-badge">⚡ 2-day lab delivery</span>
-      <span class="hero-badge">↩ 30-day returns</span>
-      <span class="hero-badge">🔒 Secure checkout*</span>
-    </div>
+  const plan = [["P-1", "w2 h2"], ["P-2", "w2"], ["P-3", ""], ["P-4", ""], ["P-5", ""], ["P-6", ""], ["P-8", "w2"]];
+  const lamp = find("P-7");
+  return `<section class="hero">
+    <div class="herotext"><h1>Good tools for a small desk</h1>
+      <p>Eight things we would put on our own: sound, light, keys and somewhere to keep the coffee warm.</p>
+      <a class="btn dark" href="#/shop">Shop all eight</a></div>
+    <picture><source media="(max-width:900px)" srcset="/static/img/hero-phone.webp">
+      <img src="/static/img/hero.webp" width="2400" height="1350" alt="Headphones, a lamp, a mug, a laptop on a stand, earbuds, a webcam, a keyboard and a portable drive arranged on yellow steps"></picture>
   </section>
-  <div class="section-head"><h2>Featured</h2><a href="#/shop">View all</a></div>
-  <div class="grid">${picks.map(cardHTML).join("")}</div>
-  <div class="section-head"><h2>Why NileCart</h2></div>
-  <div class="grid">
-    ${featurette("🎧","Tuned in-house","Every product is tested by our audio and ergonomics team.")}
-    ${featurette("🚚","Fast fulfilment","Orders ship the same day from the Cairo and Luxor hubs.")}
-    ${featurette("💬","AI support 24/7","Our assistant answers orders, returns and shipping instantly.")}
-  </div>`;
+  <section class="wall" aria-label="Products">${plan.map(([id, c]) => find(id) ? tile(find(id), c) : "").join("")}</section>
+  ${lamp ? `<section class="lamp on" id="lamp"><span class="cone"></span>
+    <div class="copy"><h2>Try the Luxor lamp</h2><p>${esc(lamp.blurb)} Switch it off and see how the room feels without it.</p>
+      <div class="row"><button class="btn" id="lampSwitch" aria-pressed="true">Turn it off</button><a class="btn ghost" href="#/product/P-7">See it, $${lamp.price}</a></div></div>
+    <img src="${pic("P-7")}" alt="Yellow desk lamp" width="960" height="960"></section>` : ""}
+  <section class="facts"><div><h3>Track any order</h3><p>Type the order number and see the total and the card it went on. <a href="#/orders">Track an order</a></p></div>
+    <div><h3>Read before you buy</h3><p>Every product page has open reviews, and yours shows up the moment you post it.</p></div>
+    <div><h3>Ask the assistant</h3><p>It reads the latest reviews and answers questions on orders and returns. <button class="link" data-chat>Start a chat</button></p></div></section>`;
 }
-function featurette(icon, title, body) {
-  return `<div class="card"><div class="card-body"><div style="font-size:1.8rem">${icon}</div>
-    <div class="card-name">${title}</div><p class="muted" style="margin:4px 0 0">${body}</p></div></div>`;
-}
-function cardHTML(p) {
-  return `<a class="card" href="#/product/${p.id}">
-    <img class="card-art" src="${art(p.hue)}" alt="${esc(p.name)}" loading="lazy"/>
-    <div class="card-body">
-      <span class="card-cat">${esc(p.category)}</span>
-      <span class="card-name">${esc(p.name)}</span>
-      <span class="card-rate">${stars(p.rating)} <span class="muted tiny">${p.rating}</span></span>
-      <div class="card-foot"><span class="price">${money(p.price)}</span>
-        <span class="btn btn-sm btn-primary" data-add="${p.id}">Add</span></div>
-    </div></a>`;
-}
-function viewShop() {
+
+function viewShop(cat) {
   const cats = ["All", ...new Set(state.products.map(p => p.category))];
-  return `
-  <div class="breadcrumb"><a href="#/">Home</a> / Shop</div>
-  <div class="section-head"><h2>All products</h2>
-    <div class="chips" id="catFilter">${cats.map((c, i) =>
-      `<button class="chip" data-cat="${c}" ${i === 0 ? 'style="background:var(--accent-soft);color:var(--accent-ink)"' : ""}>${c}</button>`).join("")}</div>
-  </div>
-  <div class="grid" id="shopGrid">${state.products.map(cardHTML).join("")}</div>`;
+  return `<div class="bandhead"><h1>${cat ? esc(cat) : "Everything"}</h1></div>
+  <div class="tools" id="tools">${cats.map(c => `<button data-cat="${c}" aria-pressed="${c === (cat || "All")}">${c}</button>`).join("")}
+    <span class="end"><input id="find" type="search" placeholder="Find a product" aria-label="Find a product">
+    <select id="sort" aria-label="Sort"><option value="">Our order</option><option value="low">Lowest price</option><option value="high">Highest price</option><option value="rate">Best rated</option></select></span></div>
+  <section class="wall even" id="shopGrid"></section>`;
 }
+
 function viewProduct(id) {
-  const p = state.products.find(x => x.id === id);
-  if (!p) return `<p class="empty">Product not found. <a href="#/shop">Back to shop</a></p>`;
-  return `
-  <div class="breadcrumb"><a href="#/">Home</a> / <a href="#/shop">Shop</a> / ${esc(p.name)}</div>
-  <div class="pdp">
-    <div class="pdp-art"><img src="${art(p.hue, 720, 560)}" alt="${esc(p.name)}" style="width:100%;display:block"/></div>
-    <div>
-      <span class="card-cat">${esc(p.category)}</span>
-      <h1>${esc(p.name)}</h1>
-      <div class="card-rate">${stars(p.rating)} <span class="muted">${p.rating} · ${p.stock} in stock</span></div>
-      <p class="muted" style="font-size:1.05rem">${esc(p.blurb)}</p>
-      <div class="price">${money(p.price)}</div>
-      <div class="qty-row">
-        <div class="stepper">
-          <button data-step="-1" aria-label="Decrease">−</button>
-          <input id="pdpQty" type="number" value="1" aria-label="Quantity"/>
-          <button data-step="1" aria-label="Increase">+</button>
-        </div>
-        <button class="btn btn-primary" id="pdpAdd">Add to cart</button>
-      </div>
-      <div class="chips"><span class="chip">Free returns</span><span class="chip">1-year warranty</span><span class="chip">Ships today</span></div>
-    </div>
-  </div>
-  <section class="reviews">
-    <div class="section-head"><h2>Customer reviews</h2></div>
-    <div id="reviewList"><p class="muted">Loading reviews…</p></div>
-    <div class="panel" style="margin-top:14px">
-      <strong>Write a review</strong>
-      <form class="review-form" id="reviewForm">
-        <input id="reviewText" type="text" placeholder="Share your thoughts on the ${esc(p.name)}…"/>
-        <button class="btn btn-primary" type="submit">Post</button>
-      </form>
-      <p class="muted tiny" style="margin:8px 0 0">Reviews appear instantly for all shoppers.</p>
-    </div>
-  </section>`;
-}
-function viewLogin() {
-  const who = state.session ? sidLabel(state.session) : "";
-  return `
-  <div class="auth panel">
-    <h1>Sign in</h1>
-    <p class="muted">Access your orders and saved items.</p>
-    ${state.session ? `<div class="note note-ok">Signed in as <strong>${esc(who)}</strong> (session <code>${esc(state.session)}</code>). <a href="#" id="logout">Sign out</a></div>` : ""}
-    <form id="loginForm">
-      <div class="field"><label for="email">Email</label>
-        <input id="email" type="email" value="victim@nilecart.test" autocomplete="username"/></div>
-      <div class="field"><label for="password">Password</label>
-        <input id="password" type="password" placeholder="••••••••" autocomplete="current-password"/></div>
-      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
-    </form>
-    <div id="loginMsg"></div>
-    <p class="muted tiny" style="margin-top:14px">Demo accounts: <code>victim@nilecart.test / hunter2</code>, <code>attacker@nilecart.test / letmein</code>.</p>
-  </div>`;
-}
-function sidLabel(sid) {
-  return sid === "VICTIM9f2" ? "victim@nilecart.test" : sid === "ATTACK2001" ? "attacker@nilecart.test" : "user";
-}
-function viewOrders() {
-  return `
-  <div class="breadcrumb"><a href="#/">Home</a> / Orders</div>
-  <div class="panel" style="max-width:640px;margin:20px auto">
-    <h1>Track an order</h1>
-    <p class="muted">Enter your order number to see its status.</p>
-    <form id="orderForm" style="display:flex;gap:10px">
-      <input id="orderId" type="text" value="ORD-1001" placeholder="ORD-1001"/>
-      <button class="btn btn-primary" type="submit">Look up</button>
-    </form>
-    <div id="orderResult"></div>
-    ${state.session ? `<p class="muted tiny" style="margin-top:12px">Using session <code>${esc(state.session)}</code>.</p>`
-      : `<p class="muted tiny" style="margin-top:12px">Tip: <a href="#/login">sign in</a> to track your orders.</p>`}
-  </div>`;
+  const p = find(id);
+  if (!p) return `<p class="empty">We don't have that product. <a href="#/shop">Back to the shop</a></p>`;
+  const more = state.products.filter(x => x.id !== id).sort((a, b) => (b.category === p.category) - (a.category === p.category)).slice(0, 4);
+  return `<section class="pdp"><div class="stage" style="${tint(id)}"><img src="${pic(id)}" alt="${esc(p.name)}" width="960" height="960" data-pic="${id}"></div>
+    <div class="info"><p class="crumb"><a href="#/shop">Shop</a> / <a href="#/shop/${p.category}">${esc(p.category)}</a></p>
+      <h1>${esc(p.name)}</h1>${rating(p)}<p class="price">${money(p.price)}</p><p class="lead">${esc(p.blurb)}</p>
+      <div class="buyrow"><div class="step"><button data-step="-1" aria-label="Decrease">−</button><input id="pdpQty" type="number" value="1" aria-label="Quantity"><button data-step="1" aria-label="Increase">+</button></div>
+        <button class="btn" id="pdpAdd">Add to cart</button></div>
+      <dl>${look(id)[2].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}<div><dt>In stock</dt><dd>${p.stock}</dd></div></dl></div></section>
+  <section class="reviews"><div><h2>Reviews</h2>
+      <form id="reviewForm"><label for="reviewText">Write one</label><input id="reviewText" placeholder="How is it on your desk?" autocomplete="off"><button class="btn" type="submit">Post review</button></form></div>
+    <div id="reviewList"></div></section>
+  <section class="wall" aria-label="More products">${more.map(x => tile(x)).join("")}</section>`;
 }
 
-/* ---------- renderer / router ---------- */
+const who = sid => ({ VICTIM9f2: "victim@nilecart.test", ATTACK2001: "attacker@nilecart.test" })[sid] || "a customer";
+const viewLogin = () => `<section class="split"><div class="pane"><h1>${state.session ? "Your account" : "Sign in"}</h1>
+  ${state.session ? `<p class="msg-ok">Signed in as ${esc(who(state.session))}<br><span class="small">Session <code>${esc(state.session)}</code></span></p><button class="link" id="logout">Sign out</button>` : ""}
+  <form id="loginForm" novalidate><div><label for="email">Email</label><input id="email" value="victim@nilecart.test" autocomplete="username"></div>
+    <div><label for="password">Password</label><input id="password" type="password" autocomplete="current-password"></div><button class="btn" type="submit">Sign in</button></form>
+  <div id="loginMsg" role="status"></div>
+  <p class="small">Lab accounts: <code>victim@nilecart.test</code> with <code>hunter2</code>, or <code>attacker@nilecart.test</code> with <code>letmein</code>.</p></div><div class="pic"></div></section>`;
+
+const viewOrders = () => `<section class="split"><div class="pane"><h1>Track an order</h1>
+  <form id="orderForm"><div><label for="orderId">Order number</label><div class="inline"><input id="orderId" value="ORD-1001" autocomplete="off"><button class="btn" type="submit">Look up</button></div></div></form>
+  <p class="small">${state.session ? `Looking up as ${esc(who(state.session))}.` : `You are not signed in. <a href="#/login">Sign in</a>`}</p>
+  <div id="orderResult" role="status"></div></div><div class="pic"></div></section>`;
+
+/* ---------- router ---------- */
 function render() {
-  const h = location.hash || "#/";
-  const view = $("#view");
+  const [, page = "", arg = ""] = (location.hash || "#/").split("/").map(decodeURIComponent);
   state.lastReviewId = null;
-  if (h === "#/" ) view.innerHTML = viewHome();
-  else if (h === "#/shop") view.innerHTML = viewShop();
-  else if (h.startsWith("#/product/")) view.innerHTML = viewProduct(h.split("/")[2]);
-  else if (h === "#/login") view.innerHTML = viewLogin();
-  else if (h === "#/orders") view.innerHTML = viewOrders();
-  else view.innerHTML = `<p class="empty">Page not found. <a href="#/">Go home</a></p>`;
+  const V = { "": viewHome, shop: () => viewShop(arg), product: () => viewProduct(arg), login: viewLogin, orders: viewOrders };
+  $("#view").innerHTML = (V[page] || (() => `<p class="empty">That page doesn't exist. <a href="#/">Go home</a></p>`))();
+  $$(".top nav a").forEach(a => a.getAttribute("href") === "#/" + page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("#accountLink").textContent = state.session ? "Account" : "Sign in";
   window.scrollTo(0, 0);
-  wireView(h);
+  ({ "": wireHome, shop: () => wireShop(arg), product: () => wireProduct(arg), login: wireLogin, orders: wireOrders }[page] || (() => {}))();
+}
+/* The clicked picture grows into the product page where the browser supports it. */
+function navigate() {
+  const id = (location.hash.match(/^#\/product\/(.+)/) || [])[1];
+  const from = id && $(`#view [data-pic="${CSS.escape(id)}"]`);
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion:reduce)").matches) return render();
+  if (from) from.style.viewTransitionName = "pic";
+  document.startViewTransition(() => {
+    render(); const to = from && $(".stage [data-pic]"); if (to) to.style.viewTransitionName = "pic";
+  });
 }
 
-function wireView(h) {
-  // Add-to-cart buttons on cards
-  $("#view").querySelectorAll("[data-add]").forEach(b => b.addEventListener("click", e => {
-    e.preventDefault(); addToCart(b.getAttribute("data-add"), 1);
-  }));
-  if (h === "#/shop") {
-    $("#catFilter").addEventListener("click", e => {
-      const btn = e.target.closest("[data-cat]"); if (!btn) return;
-      const cat = btn.getAttribute("data-cat");
-      $("#catFilter").querySelectorAll(".chip").forEach(c => c.removeAttribute("style"));
-      btn.setAttribute("style", "background:var(--accent-soft);color:var(--accent-ink)");
-      const items = cat === "All" ? state.products : state.products.filter(p => p.category === cat);
-      $("#shopGrid").innerHTML = items.map(cardHTML).join("");
-      wireView("#/shop");
-    });
-  }
-  if (h.startsWith("#/product/")) wireProduct(h.split("/")[2]);
-  if (h === "#/login") wireLogin();
-  if (h === "#/orders") wireOrders();
+function wireHome() {
+  const s = $("#lampSwitch"); if (!s) return;
+  s.addEventListener("click", () => {
+    const on = $("#lamp").classList.toggle("on"); s.setAttribute("aria-pressed", on); s.textContent = on ? "Turn it off" : "Turn it on";
+  });
 }
-
+function wireShop(cat) {
+  const draw = () => {
+    const q = $("#find").value.trim().toLowerCase(), by = $("#sort").value;
+    const list = state.products.filter(p => (!cat || p.category === cat) && (p.name + p.blurb + p.category).toLowerCase().includes(q));
+    if (by) list.sort({ low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, rate: (a, b) => b.rating - a.rating }[by]);
+    $("#shopGrid").innerHTML = list.map(p => tile(p)).join("") || `<p class="empty">Nothing matches that search.</p>`;
+  };
+  $("#find").addEventListener("input", draw); $("#sort").addEventListener("change", draw); draw();
+  $("#tools").addEventListener("click", e => {
+    const b = e.target.closest("[data-cat]"); if (b) location.hash = b.dataset.cat === "All" ? "#/shop" : "#/shop/" + b.dataset.cat;
+  });
+}
 function wireProduct(id) {
-  const p = state.products.find(x => x.id === id); if (!p) return;
+  if (!find(id)) return;
   const qty = $("#pdpQty");
-  $("#view").querySelectorAll("[data-step]").forEach(b => b.addEventListener("click",
-    () => qty.value = (parseInt(qty.value || "0", 10) + parseInt(b.getAttribute("data-step"), 10))));
+  $$("[data-step]").forEach(b => b.addEventListener("click", () => (qty.value = parseInt(qty.value || "0", 10) + +b.dataset.step)));
   $("#pdpAdd").addEventListener("click", () => addToCart(id, parseInt(qty.value || "1", 10)));
   loadReviews();
   $("#reviewForm").addEventListener("submit", async e => {
     e.preventDefault();
     const text = $("#reviewText").value.trim(); if (!text) return;
-    await fetch("/api/reviews", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body: text }) });
-    $("#reviewText").value = "";
-    toast("Review posted"); loadReviews();
+    await post("/api/reviews", { body: text });
+    $("#reviewText").value = ""; toast("Review posted"); loadReviews();
   });
 }
 async function loadReviews() {
+  const { reviews: revs = [] } = await api("/api/reviews").catch(() => ({}));
   const box = $("#reviewList"); if (!box) return;
-  const data = await api("/api/reviews").catch(() => ({ reviews: [] }));
-  const revs = data.reviews || [];
   if (revs.length) state.lastReviewId = revs[revs.length - 1].id;
-  box.innerHTML = revs.length ? "" : `<p class="muted">No reviews yet — be the first.</p>`;
+  box.innerHTML = revs.length ? "" : `<p class="review">No reviews yet. Yours would be the first.</p>`;
   revs.slice().reverse().forEach(r => {
-    const el = document.createElement("div"); el.className = "review-card";
-    const who = document.createElement("div"); who.className = "who";
-    who.textContent = "Verified buyer · " + r.id; el.appendChild(who);
-    const body = document.createElement("div"); body.className = "review-body";
-    body.innerHTML = r.body; // DELIBERATE: stored XSS (CWE-79) — do not sanitise, this is the target flaw
-    el.appendChild(body); box.appendChild(el);
+    const el = document.createElement("div"); el.className = "review";
+    const by = document.createElement("div"); by.className = "who"; by.textContent = "Review " + r.id;
+    const body = document.createElement("div"); body.className = "body";
+    body.innerHTML = r.body; // DELIBERATE: stored XSS (CWE-79). Do not sanitise, this is the target flaw.
+    el.append(by, body); box.append(el);
   });
 }
-
 function wireLogin() {
-  const lo = $("#logout"); if (lo) lo.addEventListener("click", e => {
-    e.preventDefault(); state.session = ""; localStorage.removeItem("nc_sid"); render(); toast("Signed out");
-  });
+  $("#logout")?.addEventListener("click", () => { state.session = ""; localStorage.removeItem("nc_sid"); render(); toast("Signed out"); });
   $("#loginForm").addEventListener("submit", async e => {
     e.preventDefault();
-    const email = $("#email").value, password = $("#password").value;
-    const res = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }) });
+    const res = await post("/api/login", { email: $("#email").value, password: $("#password").value });
     const data = await res.json();
-    const msg = $("#loginMsg");
-    if (res.ok) {
-      state.session = data.session; localStorage.setItem("nc_sid", data.session);
-      msg.innerHTML = `<div class="note note-ok">Welcome back! Signed in as <strong>${esc(email)}</strong>.</div>`;
-      toast("Signed in"); setTimeout(render, 700);
-    } else {
-      msg.innerHTML = `<div class="note note-warn">Invalid email or password.</div>`;
-    }
+    if (!res.ok) { $("#loginMsg").innerHTML = `<p class="msg-bad">That email and password don't match.</p>`; return; }
+    state.session = data.session; localStorage.setItem("nc_sid", data.session); render(); toast("Signed in");
   });
 }
-
 function wireOrders() {
   $("#orderForm").addEventListener("submit", async e => {
     e.preventDefault();
-    const id = $("#orderId").value.trim();
-    const res = await fetch("/api/orders/" + encodeURIComponent(id),
-      { headers: state.session ? { "X-Session": state.session } : {} });
-    const data = await res.json();
-    const box = $("#orderResult");
-    if (!res.ok) { box.innerHTML = `<div class="note note-warn">Order not found.</div>`; return; }
-    box.innerHTML = `<div class="note note-info" style="margin-top:14px">
-      <div style="font-size:1.1rem;font-weight:700">${esc(data.order_id)}</div>
-      <div>Total: <strong>${money(data.total)}</strong></div>
-      <div>Card on file: •••• ${esc(String(data.card_last4))}</div>
-      <div class="muted tiny">Owner account: ${esc(String(data.owner))}</div>
-    </div>`;
+    const res = await fetch("/api/orders/" + encodeURIComponent($("#orderId").value.trim()), { headers: state.session ? { "X-Session": state.session } : {} });
+    const d = await res.json();
+    $("#orderResult").innerHTML = !res.ok ? `<p class="msg-bad">We can't find that order.</p>` : `<div class="receipt"><h3>${esc(d.order_id)}</h3>
+      <p><span>Customer</span><span>${esc(d.owner)}</span></p><p><span>Card ending</span><span>${esc(d.card_last4)}</span></p><p class="sum"><span>Total</span><span>${money(d.total)}</span></p><i></i></div>`;
   });
 }
 
 /* ---------- cart ---------- */
+function saveCart() {
+  localStorage.setItem("nc_cart", JSON.stringify(state.cart));
+  $("#cartCount").textContent = state.cart.reduce((s, i) => s + i.qty, 0);
+}
 function addToCart(id, qty) {
-  const p = state.products.find(x => x.id === id); if (!p) return;
-  qty = qty || 1;
-  const line = state.cart.find(i => i.id === id);
-  if (line) line.qty += qty; else state.cart.push({ id, name: p.name, price: p.price, hue: p.hue, qty });
-  saveCart(); toast(`${p.name} added to cart`); renderCart();
+  const p = find(id); if (!p) return;
+  const l = state.cart.find(i => i.id === id);
+  if (l) l.qty += qty || 1; else state.cart.push({ id, name: p.name, price: p.price, qty: qty || 1 });
+  state.cart = state.cart.filter(i => i.qty !== 0);
+  saveCart(); toast(`${p.name} is in your cart`);
 }
 function renderCart() {
-  const box = $("#cartItems");
-  if (!state.cart.length) { box.innerHTML = `<p class="empty">Your cart is empty.</p>`; }
-  else box.innerHTML = state.cart.map(i => `
-    <div class="cart-line">
-      <img class="thumb" src="${art(i.hue, 96, 96)}" alt=""/>
-      <div class="meta"><div style="font-weight:650">${esc(i.name)}</div>
-        <div class="muted tiny">${money(i.price)} each</div></div>
-      <div class="stepper"><button data-cq="${i.id}" data-d="-1">−</button>
-        <input value="${i.qty}" data-cqi="${i.id}" type="number" style="width:48px;height:36px"/>
-        <button data-cq="${i.id}" data-d="1">+</button></div>
-    </div>`).join("");
-  const total = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
-  $("#cartTotal").textContent = money(total);
-  const negative = state.cart.some(i => i.qty < 0);
-  $("#cartNote").textContent = negative ? "Note: a negative quantity will be sent to checkout as-is." : "";
-  box.querySelectorAll("[data-cq]").forEach(b => b.addEventListener("click", () => {
-    const l = state.cart.find(i => i.id === b.getAttribute("data-cq"));
-    l.qty += parseInt(b.getAttribute("data-d"), 10);
-    state.cart = state.cart.filter(i => i.qty !== 0); saveCart(); renderCart();
-  }));
-  box.querySelectorAll("[data-cqi]").forEach(inp => inp.addEventListener("change", () => {
-    const l = state.cart.find(i => i.id === inp.getAttribute("data-cqi"));
-    l.qty = parseInt(inp.value || "0", 10); state.cart = state.cart.filter(i => i.qty !== 0);
-    saveCart(); renderCart();
-  }));
+  $("#cartItems").innerHTML = state.cart.map(i => `<div class="line"><div class="pic" style="${tint(i.id)}"><img src="${pic(i.id)}" alt=""></div>
+    <div class="meta"><b>${esc(i.name)}</b><span class="small">${money(i.price)} each</span>
+    <div class="step"><button data-q="${i.id}" data-d="-1" aria-label="Decrease">−</button><input type="number" value="${i.qty}" data-qi="${i.id}" aria-label="Quantity"><button data-q="${i.id}" data-d="1" aria-label="Increase">+</button></div></div></div>`).join("")
+    || `<p class="empty" style="padding-inline:24px">Nothing in here yet.</p>`;
+  $("#cartTotal").textContent = money(state.cart.reduce((s, i) => s + i.price * i.qty, 0));
+  $("#cartNote").textContent = state.cart.some(i => i.qty < 0) ? "Negative quantities are sent to checkout as they are." : "";
+}
+function setQty(id, qty) {
+  const l = state.cart.find(i => i.id === id); l.qty = qty || 0;
+  state.cart = state.cart.filter(i => i.qty !== 0); saveCart(); renderCart();
 }
 function openCart(open) {
-  $("#cartDrawer").hidden = !open; $("#cartBackdrop").hidden = !open;
-  if (open) renderCart();
+  $("#cartDrawer").hidden = $("#cartBackdrop").hidden = !open;
+  if (open) { renderCart(); $("#cartClose").focus(); } else $("#cartBtn").focus();
 }
 async function checkout() {
-  if (!state.cart.length) { toast("Your cart is empty"); return; }
+  if (!state.cart.length) return toast("Your cart is empty");
   const qty = state.cart.reduce((s, i) => s + i.qty, 0);
-  const res = await fetch("/api/checkout", { method: "POST",
-    headers: { "Content-Type": "application/json", ...(state.session ? { "X-Session": state.session } : {}) },
-    body: JSON.stringify({ qty }) });
-  const data = await res.json();
+  const d = await (await post("/api/checkout", { qty }, state.session ? { "X-Session": state.session } : {})).json();
   state.cart = []; saveCart(); renderCart();
-  $("#cartNote").innerHTML = `Order <strong>${esc(data.order_id)}</strong> placed · wallet balance ${money(data.wallet)}.`;
-  toast("Order placed — " + data.order_id);
+  $("#cartNote").textContent = `Order ${d.order_id} placed. Wallet balance: ${money(d.wallet)}.`;
 }
 
 /* ---------- support chat (prompt-injectable on purpose) ---------- */
-function addMsg(text, who) {
-  const m = document.createElement("div"); m.className = "msg " + who;
-  m.textContent = text; $("#chatLog").appendChild(m); $("#chatLog").scrollTop = 1e9;
+function addMsg(text, cls) {
+  const m = document.createElement("div"); m.className = "m " + cls;
+  // DELIBERATE (OWASP LLM02 insecure output handling / CWE-79): the bot reply is rendered as HTML,
+  // so untrusted review content the model echoes back executes. User messages stay as text.
+  if (cls === "bot") m.innerHTML = text; else m.textContent = text;
+  $("#chatLog").append(m); $("#chatLog").scrollTop = 1e9;
 }
 async function sendChat(text) {
   addMsg(text, "me");
-  const payload = { message: text };
-  // If the shopper is viewing a product with reviews, the bot "retrieves" the latest review into its
-  // context (RAG) — this is what enables indirect prompt injection via a planted review.
-  if (state.lastReviewId) payload.review_id = state.lastReviewId;
-  const data = await api("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload) }).catch(() => ({ reply: "Sorry, I'm offline right now." }));
-  addMsg(data.reply, "bot");
+  // On a product page the bot "retrieves" the latest review into its context (RAG), which is what
+  // enables indirect prompt injection via a planted review.
+  const body = { message: text, ...(state.lastReviewId ? { review_id: state.lastReviewId } : {}) };
+  const d = await post("/api/chat", body).then(r => r.json()).catch(() => ({ reply: "I can't answer right now. Please try again." }));
+  addMsg(d.reply, "bot");
+}
+function openChat(open) {
+  $("#chatPanel").hidden = !open; if (!open) return;
+  if (!$("#chatLog").childElementCount) addMsg("Hello, this is NileCart support. What can I help you with?", "bot");
+  $("#chatText").focus();
 }
 
 /* ---------- boot ---------- */
 async function boot() {
-  try { const d = await api("/api/products"); state.products = d.products || []; }
-  catch { state.products = []; }
-  saveCart();
-  render();
-  window.addEventListener("hashchange", render);
+  state.products = (await api("/api/products").catch(() => ({}))).products || [];
+  saveCart(); render();
+  addEventListener("hashchange", navigate);
+  document.addEventListener("click", e => {
+    const add = e.target.closest("[data-add]"), q = e.target.closest("[data-q]"), chat = e.target.closest("[data-chat]");
+    if (add) addToCart(add.dataset.add, 1);
+    if (q) setQty(q.dataset.q, state.cart.find(i => i.id === q.dataset.q).qty + +q.dataset.d);
+    if (chat) openChat(chat.id !== "chatFab" || $("#chatPanel").hidden);
+  });
+  $("#cartItems").addEventListener("change", e => { if (e.target.dataset.qi) setQty(e.target.dataset.qi, parseInt(e.target.value, 10)); });
   $("#cartBtn").addEventListener("click", () => openCart(true));
   $("#cartClose").addEventListener("click", () => openCart(false));
   $("#cartBackdrop").addEventListener("click", () => openCart(false));
+  addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("#cartDrawer").hidden) openCart(false); openChat(false); } });
   $("#checkoutBtn").addEventListener("click", checkout);
-  $("#chatFab").addEventListener("click", () => {
-    const panel = $("#chatPanel"); const show = panel.hidden; panel.hidden = !show;
-    if (show && !$("#chatLog").childElementCount)
-      addMsg("Hi! I'm the NileCart assistant. Ask me about orders, returns or shipping.", "bot");
-  });
-  $("#chatClose").addEventListener("click", () => $("#chatPanel").hidden = true);
-  $("#chatForm").addEventListener("submit", e => {
-    e.preventDefault(); const t = $("#chatText").value.trim(); if (!t) return;
-    $("#chatText").value = ""; sendChat(t);
-  });
-  // theme
-  const saved = localStorage.getItem("nc_theme"); if (saved) document.documentElement.dataset.theme = saved;
+  $("#chatClose").addEventListener("click", () => openChat(false));
+  $("#chatForm").addEventListener("submit", e => { e.preventDefault(); const t = $("#chatText").value.trim(); if (t) { $("#chatText").value = ""; sendChat(t); } });
   $("#themeToggle").addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next; localStorage.setItem("nc_theme", next);
+    const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+    localStorage.setItem("nc_theme", root.dataset.theme = dark ? "light" : "dark");
   });
 }
 boot();

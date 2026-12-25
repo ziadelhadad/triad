@@ -112,8 +112,11 @@ class MLDetector:
         if self._explainer is not None:
             try:
                 sv = self._explainer.shap_values(x.reshape(1, -1))
-                vals = sv[1][0] if isinstance(sv, list) else np.asarray(sv)[0]
-                vals = np.ravel(vals)[: len(FEATURES)]
+                # Older SHAP returns one array per class; newer returns (samples, features, classes).
+                # Keep the "malicious" class only, so each value lines up with its own feature.
+                vals = np.asarray(sv[1])[0] if isinstance(sv, list) else np.asarray(sv)[0]
+                if vals.ndim == 2:
+                    vals = vals[:, 1]
             except Exception:
                 vals = self.clf.feature_importances_ * x
         else:

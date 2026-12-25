@@ -1,79 +1,59 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>NileCart — Smart gear for modern desks</title>
-  <meta name="description" content="NileCart: headphones, keyboards and desk gear. Synthetic demo storefront." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236d5efc'/%3E%3Cpath d='M9 22V10l14 12V10' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/store.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NileCart, tools for a small desk</title>
+  <meta name="description" content="NileCart sells audio, desk and storage gear. Synthetic demo storefront.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f7b52c'/%3E%3Cpath d='M3 27V21H9V15H15V9H21V15H25V21H29V27Z' fill='%2317130d'/%3E%3C/svg%3E">
+  <link rel="preload" href="/static/fonts/alexandria-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/store.css?v=26">
+  <script>{const t = localStorage.getItem("nc_theme"); if (t) document.documentElement.dataset.theme = t;}</script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <a class="brand" href="#/" aria-label="NileCart home">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M9 22V10l14 12V10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </span>
-        <span class="brand-name">Nile<span>Cart</span></span>
-      </a>
-      <nav class="main-nav" aria-label="Primary">
-        <a href="#/">Home</a>
-        <a href="#/shop">Shop</a>
-        <a href="#/orders">Orders</a>
-      </nav>
-      <div class="header-actions">
-        <button class="icon-btn" id="themeToggle" title="Toggle theme" aria-label="Toggle colour theme">🌗</button>
-        <a href="#/login" class="icon-btn" id="accountBtn" title="Account" aria-label="Account">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0" stroke-linecap="round"/></svg>
-        </a>
-        <button class="icon-btn cart-btn" id="cartBtn" title="Cart" aria-label="Open cart">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h2l2.2 10.2a1.6 1.6 0 0 0 1.6 1.3h7.4a1.6 1.6 0 0 0 1.6-1.2L21 8H7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/></svg>
-          <span class="cart-count" id="cartCount" hidden>0</span>
-        </button>
-      </div>
-    </div>
+  <a class="skip" href="#view">Skip to content</a>
+  <header class="top">
+    <a class="logo" href="#/" aria-label="NileCart home">
+      <svg viewBox="0 0 30 22" aria-hidden="true"><path d="M0 22V15.5H7V9H14V2.5H21V9H25.5V15.5H30V22Z"/></svg>
+      <b>NileCart</b><span lang="ar" dir="rtl">نايل كارت</span>
+    </a>
+    <nav aria-label="Primary"><a href="#/shop">Shop</a><a href="#/orders">Orders</a><a href="#/login" id="accountLink">Sign in</a><button id="chatFab" data-chat>Help</button></nav>
+    <button class="round" id="themeToggle" aria-label="Switch between light and dark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor"/></svg>
+    </button>
+    <button class="cartbtn" id="cartBtn">Cart <span id="cartCount">0</span></button>
   </header>
 
-  <main id="view" class="wrap"><!-- views render here --></main>
+  <main id="view"></main>
 
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <p><strong>NileCart</strong> — synthetic demo storefront for the TRIAD capstone. No real data, no real payments.</p>
-      <p class="muted">Isolated lab target · do not expose to the Internet.</p>
+  <footer class="foot">
+    <div class="footgrid">
+      <div><h3>Shop</h3><a href="#/shop/Audio">Audio</a><a href="#/shop/Desk">Desk</a><a href="#/shop/Home">Home</a><a href="#/shop/Video">Video</a><a href="#/shop/Storage">Storage</a></div>
+      <div><h3>Help</h3><a href="#/orders">Track an order</a><a href="#/login">Your account</a><button class="link" data-chat>Chat with support</button></div>
+      <p>NileCart is a made-up shop, built as the target for the TRIAD security exercise. Nothing here is for sale, no payment is taken, and it is insecure on purpose. Keep it inside the lab network.</p>
     </div>
+    <div class="wordmark" aria-hidden="true"><span>NileCart</span><span lang="ar" dir="rtl">نايل كارت</span></div>
   </footer>
 
-  <!-- Cart drawer -->
-  <div class="drawer-backdrop" id="cartBackdrop" hidden></div>
-  <aside class="drawer" id="cartDrawer" aria-label="Shopping cart" hidden>
-    <div class="drawer-head"><h2>Your cart</h2><button class="icon-btn" id="cartClose" aria-label="Close cart">✕</button></div>
-    <div id="cartItems" class="cart-items"></div>
-    <div class="cart-foot">
-      <div class="cart-total"><span>Total</span><strong id="cartTotal">$0.00</strong></div>
-      <button class="btn btn-primary btn-block" id="checkoutBtn">Checkout</button>
-      <p class="muted tiny" id="cartNote"></p>
+  <div class="scrim" id="cartBackdrop" hidden></div>
+  <aside class="drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-label="Shopping cart" hidden>
+    <div class="drawerhead"><h2>Your cart</h2><button class="round" id="cartClose" aria-label="Close cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.2"/></svg></button></div>
+    <div id="cartItems"></div>
+    <div class="drawerfoot">
+      <p class="total"><span>Total</span><strong id="cartTotal">$0.00</strong></p>
+      <button class="btn wide" id="checkoutBtn">Check out</button>
+      <p class="small" id="cartNote" role="status"></p>
     </div>
   </aside>
 
-  <!-- Support chat widget -->
-  <button class="chat-fab" id="chatFab" aria-label="Open support chat">
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-4 3V5z" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  </button>
-  <section class="chat-panel" id="chatPanel" aria-label="NileCart support" hidden>
-    <div class="chat-head">
-      <span class="chat-avatar" aria-hidden="true">🤖</span>
-      <div><strong>NileCart Assistant</strong><br/><span class="muted tiny">AI support · typically replies instantly</span></div>
-      <button class="icon-btn" id="chatClose" aria-label="Close chat" style="margin-left:auto">✕</button>
-    </div>
-    <div class="chat-log" id="chatLog"></div>
-    <form class="chat-input" id="chatForm">
-      <input id="chatText" type="text" placeholder="Ask about orders, returns, shipping…" autocomplete="off" />
-      <button class="btn btn-primary" type="submit" aria-label="Send">➤</button>
-    </form>
+  <section class="chat" id="chatPanel" aria-label="NileCart support" hidden>
+    <div class="chathead"><div><b>NileCart support</b><br><span class="small">Automated assistant</span></div>
+      <button class="round" id="chatClose" aria-label="Close chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.2"/></svg></button></div>
+    <div class="chatlog" id="chatLog" aria-live="polite"></div>
+    <form id="chatForm"><input id="chatText" aria-label="Message" placeholder="Ask about an order or a return" autocomplete="off"><button class="btn" type="submit">Send</button></form>
   </section>
 
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/static/js/store.js"></script>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="/static/js/store.js?v=26"></script>
 </body>
 </html>

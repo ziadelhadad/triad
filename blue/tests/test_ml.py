@@ -1,5 +1,7 @@
 """Behavioural ML detector: feature extraction, fit/predict, explanation, and that ML recovers
 evasive attacks the rules miss. SHAP is optional — these tests pass with or without it."""
+import pytest
+
 from blue.app.triad_blue.dataset import generate
 from blue.app.triad_blue.detect import Detector
 from blue.app.triad_blue.ml import FEATURES, MLDetector, featurize
@@ -32,3 +34,24 @@ def test_ml_beats_rules_on_recall():
     ml_hits = sum(ml.predict(w[i]).malicious for i in pos)
     rule_hits = sum(bool(det.detect(w[i])) for i in pos)
     assert ml_hits >= rule_hits
+
+
+def test_dataset_is_reproducible_from_seed():
+    a, ya = generate(60, seed=7, hard=True)
+    b, yb = generate(60, seed=7, hard=True)
+    names = lambda ws: [e.raw.get("qname") for w in ws for e in w]
+    assert ya == yb and names(a) == names(b)
+
+
+def test_shap_contribution_belongs_to_its_feature():
+    """A feature that never varies cannot drive a decision, so its SHAP value must be zero. Newer SHAP
+    returns one column per class; mixing the columns up would give such a feature a non-zero value."""
+    shap = pytest.importorskip("shap")
+    w, y = generate(300, seed=1337, hard=True)
+    ml = MLDetector().fit(w, y)
+    x = featurize(next(win for win, label in zip(w, y) if label))
+    got = {f["feature"]: f["contribution"] for f in ml._attributions(x)}
+    sv = shap.TreeExplainer(ml.clf)(x.reshape(1, -1)).values[0]
+    for name, value in got.items():
+        assert value == pytest.approx(sv[FEATURES.index(name), 1], abs=1e-3)
+    assert "n_web_attack" not in got  # constant 0 in this dataset

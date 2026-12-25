@@ -100,7 +100,7 @@ def parse_web_access(rec: dict) -> Event:
     note = str(rec.get("note", ""))
     blob = f"{path}?{query}".lower()
     action = "request"
-    if "<script" in blob or "onerror=" in blob or "xss" in note:
+    if "<script" in blob or "onerror=" in blob or "xss" in note or "unsafe_output" in note:
         action = "xss_attempt"
     elif "' or '1'='1" in blob or "or 1=1" in blob or "sqli" in note:
         action = "sqli_attempt"
@@ -110,6 +110,12 @@ def parse_web_access(rec: dict) -> Event:
         action = "logic_abuse"
     elif "promptinject" in note or "internal_token_accepted" in note:
         action = "llm_injection"
+    elif "ssrf" in note:
+        action = "ssrf_attempt"
+    elif "privesc" in note or "admin_access" in note:
+        action = "privesc_attempt"
+    elif "workflow_bypass" in note:
+        action = "workflow_bypass"
     return Event(
         ts=_now_from(str(rec["ts"]) if "ts" in rec else None),
         source_type="web", category="web", action=action,

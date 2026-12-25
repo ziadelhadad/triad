@@ -10,6 +10,12 @@ import ipaddress
 from urllib.parse import urlparse
 
 
+# Fixed set of synthetic targets the agent is permitted to attack. This is the
+# containment boundary (R-SAFE-02): it is NOT derived from any URL passed on the
+# command line, so a mistyped or hostile --base cannot widen it.
+DEFAULT_TARGETS = ["nilecart", "nilecart-mobile", "127.0.0.1", "localhost"]
+
+
 class TargetNotAllowed(Exception):
     """Raised when a target is outside the allowlist. Must never be swallowed."""
 
@@ -31,6 +37,11 @@ class Allowlist:
     @classmethod
     def from_env(cls, value: str) -> "Allowlist":
         return cls(value.split(","))
+
+    @classmethod
+    def default(cls) -> "Allowlist":
+        """The fixed synthetic-target allowlist. Not influenced by any input URL."""
+        return cls(list(DEFAULT_TARGETS))
 
     def check(self, url: str) -> None:
         host = (urlparse(url).hostname or "").lower()
