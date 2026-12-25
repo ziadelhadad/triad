@@ -84,8 +84,10 @@ class _OpenAICompatLLM:
         self.provider = provider
         self.model = os.getenv("LLM_MODEL", _DEFAULT_MODELS.get(provider, "gpt-4o-mini"))
         self.key = os.getenv("LLM_API_KEY", "")
-        # max_tokens kept modest to respect Groq's 8K tokens/min free tier.
-        self.max_tokens = int(os.getenv("LLM_MAX_TOKENS", "1024"))
+        # Reasoning models (e.g. Groq openai/gpt-oss-120b) spend tokens on hidden reasoning before
+        # the visible answer, so too small a cap yields empty content. Default gives headroom while
+        # staying reasonable for the free tier; override with LLM_MAX_TOKENS.
+        self.max_tokens = int(os.getenv("LLM_MAX_TOKENS", "2048"))
 
     def _throttle(self) -> None:
         interval = _MIN_INTERVAL_SEC.get(self.provider)
