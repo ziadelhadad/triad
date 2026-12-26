@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Build the submission PDFs from Markdown. Requires: pandoc + weasyprint.
 #   pip install weasyprint && sudo apt-get install -y pandoc
-# Submission names: the team has no numeric team ID, so files are named TRIAD_CNC###_Report.pdf.
+# Submission names: the team has no numeric team ID, so the team name is used: Team_TRIAD_CNC###_Report.pdf.
 # Usage: bash reports/build_pdfs.sh [name filter]     e.g. bash reports/build_pdfs.sh CNC4
 set -euo pipefail
 cd "$(dirname "$0")"
 declare -A MAP=(
-  [CNC418_RedTeam_Report.md]="TRIAD_CNC418_Report"
-  [CNC411_BlueTeam_Report.md]="TRIAD_CNC411_Report"
-  [CNC419_GRC_Report.md]="TRIAD_CNC419_Report"
-  [../docs/submission/SRS.md]="TRIAD_SRS"
-  [../docs/submission/Business_Model_Canvas.md]="TRIAD_Business_Model_Canvas"
-  [Bonus_Integration_WriteUp.md]="TRIAD_Bonus_Integration"
+  [CNC418_RedTeam_Report.md]="Team_TRIAD_CNC418_Report"
+  [CNC411_BlueTeam_Report.md]="Team_TRIAD_CNC411_Report"
+  [CNC419_GRC_Report.md]="Team_TRIAD_CNC419_Report"
+  [../docs/submission/SRS.md]="Team_TRIAD_SRS"
+  [../docs/submission/Business_Model_Canvas.md]="Team_TRIAD_Business_Model_Canvas"
+  [Bonus_Integration_WriteUp.md]="Team_TRIAD_Bonus_Integration"
 )
 fail=0
 for src in "${!MAP[@]}"; do
