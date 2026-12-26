@@ -129,11 +129,11 @@ Section 4 asks for a yearly exercise with suppliers. No concept tag covers that,
 
 The 90% combines 40% for having one control in place with 50% for this containment. These are assumed values, and they are generous for a single blocked address. A real organization would set them from its own control tests.
 
-![Figure 3. The live risk register after the joint run. Yellow is the starting score from GRC, red shows verified findings and blue shows the containment.](img/grc-register.png)
+![Figure 3. The live risk register after the joint run. Yellow is the starting score from GRC, red shows verified findings and blue shows the containment.](img/grc-register.png){width=80%}
 
 **Threats and dependencies.** Every finding carries a STRIDE category, such as Elevation of Privilege for the web chain. The dependency graph is built from the asset profiles. It shows that four services fail with the main database and two fail with the payment server, so both are marked as single points of failure.
 
-![Figure 4. Dependencies between assets, and recovery time compared with tolerated downtime.](img/grc-spof-bia.png)
+![Figure 4. Dependencies between assets, and recovery time compared with tolerated downtime.](img/grc-spof-bia.png){width=80%}
 
 ## 7. Pillar III: risk treatment within a budget
 
@@ -235,9 +235,22 @@ All assets, costs, clauses and incidents are synthetic, and no personal data is 
 - **In-memory storage.** Restarting the service clears findings and incidents. The proposal planned PostgreSQL.
 - **Assumed risk values.** Effectiveness and likelihood steps are fixed assumptions. CRAMM, MEHARI and EBIOS are not included.
 
-## 11. Testing
+## 11. Testing and SRS coverage
 
 45 automated tests cover the GRC platform, and 22 more cover the integration, out of 169 for the whole project. All pass. They include both risk methods, valid and invalid recovery targets, the optimizer, the conflict, an unseen document, and storms of duplicate, late and malformed events.
+
+The course names SRS items M01 to M12 and E01 to E08. We did not have the official list, so the codes below follow **our own mapping** in our SRS document (`docs/submission/SRS.md`). The other codes are in the CNC 418 and CNC 411 reports.
+
+| Code | Requirement in our SRS | Status and section |
+|--|------|--------|
+| M01 | Publish asset criticality profiles | Done, section 9 |
+| M10 | Ingest documents and map frameworks | Done, sections 4 and 5 |
+| M11 | Risk engine, budget optimizer, recovery checks, sign-off | Done, sections 6 to 8 |
+| M12 | Shared IDs and validated, repeat-safe events | Done, section 9 |
+| E05 | Flag conflicting obligations | Done, section 5 |
+| E06 | Survive duplicate, late and broken events | Done, sections 9 and 11 |
+| E07 | After-action review with 72-hour deadlines | Done, section 8 |
+| E08 | n8n workflows for approvals and alerts | Workflows exported in `integration/n8n/`, not used in the runs shown here |
 
 ## 12. Architecture decision records
 

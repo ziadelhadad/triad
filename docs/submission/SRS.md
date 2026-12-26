@@ -4,14 +4,11 @@
 **Course:** CNC 418 / 411 / 419 · Section 2 · E-JUST · **Instructor:** Dr. Muhammad Hataba
 **Team:** Zeyad Mahmoud Elhadad (320230091) · Khaled Hassan Ezz (320230103) · Habiba Mahmoud
 Shehata (320230107, leader) · Raneen Mohamed (320230121) · Roqaia Ashraf Shehab (320230125)
-**Version:** 1.1 · **Date:** 2026-12-25
+**Version:** 1.2 (final) · **Date:** 2026-12-26
 
-> **Action required before submission.** Dr. Hataba's Classroom post refers to SRS items **M01–M12**
-> and **E01–E08** but the official definitions of those codes were not in the handout available to
-> us. The M/E items below are our **proposed** mapping, derived from the three mandatory project
-> specifications and the bonus, and cross-referenced to the repository's requirement matrix
-> (`docs/requirements-traceability.md`). **Reconcile the codes with Dr. Hataba's official list before
-> submitting**; the engineering coverage is complete regardless of the final numbering.
+**Numbering.** The course refers to SRS items M01–M12 and E01–E08. The codes in sections 3 and 4 are the
+team's own mapping of the three project specifications and the bonus challenge. Each item is traced to
+the requirement matrix in `docs/requirements-traceability.md`.
 
 ---
 
@@ -51,7 +48,7 @@ Python 3.12 services in Docker; an isolated `internal` target network; a pluggab
 Hard-coded target allowlist; synthetic data only; no real personal data to external LLM APIs;
 high-impact containment requires human sign-off; schemas are frozen at v1.
 
-## 3. Mandatory Functional Requirements (M01–M12, proposed)
+## 3. Mandatory Functional Requirements (M01–M12, team mapping)
 
 | SRS | Requirement | Subsystem | Matrix IDs | Evidence (code · test) |
 |---|---|---|---|---|
@@ -68,11 +65,11 @@ high-impact containment requires human sign-off; schemas are frozen at v1.
 | **M11** | Pluggable ISRM risk engine + budget-constrained treatment optimizer + BIA (RTO+WRT≤MTD, RPO) + risk-acceptance sign-off (named CISO, audit) and a CSIRT escalation matrix | GRC | G-RSK-01, G-TRT-02, G-BIA-01/02/05 | `grc/app/triad_grc/{risk,optimizer,bia,csirt}.py`, `/api/v1/risk/acceptance`, `/api/v1/csirt/escalation` · `test_{risk,optimizer,bia,csirt,compliance_and_acceptance}.py` |
 | **M12** | Cross-course integration: shared ids, idempotent validated event store, traceability | Integration | I-DATA-01/02/03, I-FLOW-01 | `integration/triad_integration/{event_store,purple_loop}.py` · `test_purple_loop.py` |
 
-## 4. Extended / Bonus Requirements (E01–E08, proposed)
+## 4. Extended / Bonus Requirements (E01–E08, team mapping)
 
 | SRS | Requirement | Matrix IDs | Evidence |
 |---|---|---|---|
-| **E01** | Attack chain spanning ≥2 domains against an unseen target | R-CHN-01/03 | `demo_chain.py` (+ live run) |
+| **E01** | Attack chain spanning ≥2 domains against an unseen target | R-CHN-01/03 | Partly done: `demo_chain.py`, live chains; `test_heldout_variant.py` shows the steps that do not yet adapt |
 | **E02** | WAF/rate-limit detection and payload adaptation | R-CHN-04 | Not built (stretch); no WAF target in the lab |
 | **E03** | Concept-drift: modified variants flagged low-confidence / fail safe | B-EVAL-04 | `blue/app/triad_blue/drift.py` · `test_drift.py` |
 | **E04** | Closed-loop evasion round (Red evades, Blue fails safe, GRC updates) | I-ADV-01 | `integration/triad_integration/closed_loop.py` · `test_closed_loop.py` |

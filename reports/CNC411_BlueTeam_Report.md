@@ -120,7 +120,7 @@ Here `executed` means that the decision passed the policy gate and the vendor co
 
 Scenario events are generated in vendor formats and pass through the same parsers as any other log. This is the output of `scripts/run_lab_scenarios.py`:
 
-```
+``` {.long}
 == exercise_run_id: EXR-LAB-DEMO ==
 
 S1 — Network: ARP poisoning + DNS tunnelling
@@ -149,7 +149,7 @@ The incident record contains every field in the handout: `incident_id`, `exercis
 
 Each alert stores a summary, a list of evidence, the features that drove it and the rule name. Confidence is a separate field. Figure 2 shows the alert from the joint exercise.
 
-![Figure 2. The incident in the TRIAD console. Each evidence line names the weakness and the path. Captured from run EXR-20261225-RPT1.](img/blue-incident.png)
+![Figure 2. The incident in the TRIAD console. Each evidence line names the weakness and the path. Captured from run EXR-20261225-RPT1.](img/blue-incident.png){width=70%}
 
 For rules, the feature weights are fixed values that we set. For the ML detector they are calculated per window with SHAP. This example is a slow password spray with four accounts, which the rule misses because it needs five:
 
@@ -251,9 +251,20 @@ The lab network is internal, and nothing in the pipeline connects to a real fire
 - **Severity is not weighted by asset tier.** Criticality from GRC controls the approval gate, but does not change the alert's severity.
 - **Alerts for a chain are grouped.** One incident covers the whole exercise run and is recorded against the web shop, so the chatbot's risk is not lowered by it.
 
-## 9. Testing
+## 9. Testing and SRS coverage
 
 38 automated tests cover the Blue pipeline, out of 169 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
+
+The course names SRS items M01 to M12 and E01 to E08. We did not have the official list, so the codes below follow **our own mapping** in our SRS document (`docs/submission/SRS.md`). The other codes are in the CNC 418 and CNC 419 reports.
+
+| Code | Requirement in our SRS | Status and section |
+|--|------|--------|
+| M06 | One event format for all vendors and systems | Done with simulated sources, section 4A |
+| M07 | Hybrid detection with an explanation on every alert | Done, sections 4B and 5.1. ML is evaluated offline. |
+| M08 | Confusion matrix on labeled data | Done, sections 5.2 and 5.3 |
+| M09 | Vendor-neutral containment with human approval | Done, commands are not sent to devices, section 4C |
+| E03 | Test modified attacks (concept drift) | Done. The rules miss all three variants, section 5.4. |
+| E04 | Closed-loop evasion round with GRC | Done, section 5.4 |
 
 ## 10. Architecture decision records
 
