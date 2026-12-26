@@ -196,7 +196,7 @@ The times are near zero because a script performed the exercise. Both deadlines 
 
 ### CSIRT escalation matrix
 
-The platform also serves a fixed escalation matrix at `GET /api/v1/csirt/escalation`, so containment never stalls on "who do I call". Each severity maps to who is paged, how fast, and the next tier. The after-action review and the dashboard both read it.
+The platform also serves a fixed escalation matrix at `GET /api/v1/csirt/escalation`, so containment never stalls on "who do I call". Each severity maps to who is paged, how fast, and the next tier. It is served by the API only. The after-action review and the dashboard do not read it yet.
 
 | Severity | Notify within | Who is paged | Next tier |
 |---|---|---|---|
