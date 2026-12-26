@@ -1,5 +1,6 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 jsonschema==4.23.0
+rfc3339-validator==0.1.4  # without it jsonschema skips the date-time format check
 httpx==0.28.1
 pypdf>=4  # optional: PDF ingestion for /compliance/ingest-document
