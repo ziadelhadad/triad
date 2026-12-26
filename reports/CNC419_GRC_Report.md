@@ -239,7 +239,49 @@ All assets, costs, clauses and incidents are synthetic, and no personal data is 
 
 45 automated tests cover the GRC platform, and 22 more cover the integration, out of 169 for the whole project. All pass. They include both risk methods, valid and invalid recovery targets, the optimizer, the conflict, an unseen document, and storms of duplicate, late and malformed events.
 
-## 12. Deployment and user guide
+## 12. Architecture decision records
+
+### ADR 1. Freeze one event schema and ignore repeats
+
+**Context.** Three subsystems were built in parallel, and messages can arrive twice or broken. **Decision.** Every event follows a versioned JSON Schema and has a unique `event_id`. The API rejects invalid events and ignores repeated ones. **Consequences.** A retry can never raise a risk twice, and teams could work against sample messages. A change to a field needs a new schema version agreed by all three.
+
+### ADR 2. Map frameworks with concept tags, not a language model
+
+**Context.** An auditor must be able to see why two controls were matched, and word similarity alone misleads. **Decision.** Shared concept tags decide the relationship. Word similarity is shown but never decides. **Consequences.** The same input always gives the same mapping, with its reason, at no cost per use. Unusual wording can be missed, as Section 4 of the unseen document in section 5 shows.
+
+### ADR 3. A person owns every risk decision
+
+**Context.** A tool cannot be accountable for accepting a risk or for choosing between two laws. **Decision.** Acceptance stays pending until a named CISO or Risk Owner approves it. Conflicts are reported and never resolved automatically. **Consequences.** Each decision has a name and an audit trail. The API trusts the role given in the request, so a real deployment needs a login.
+
+### ADR 4. Recalculate risk from events held in memory
+
+**Context.** The proposal planned PostgreSQL, but the demo must start cleanly on any laptop. **Decision.** GRC keeps received events in memory and recalculates the register from them on each request. **Consequences.** Every score can be explained by the events behind it, and a restart gives a clean exercise. Restarting also loses the history, so production use needs a database.
+
+## 13. AI FinOps metrics
+
+**GRC calls no language model at runtime**, so it uses no tokens and has no model cost. Mapping compares concept tags, retrieval uses a local TF-IDF index, and policies come from templates. The cost that remains is the CPU time of the container.
+
+| Operation (measured) | Tokens | Model cost | Mean latency |
+|------------|---|---|---|
+| Ingest and map the four-section document in section 5 | 0 | 0 USD | 0.5 ms |
+| Map one framework to another | 0 | 0 USD | 0.4 ms |
+| Find conflicts across all frameworks | 0 | 0 USD | 0.3 ms |
+| Recalculate the risk register, no events loaded | 0 | 0 USD | 0.01 ms |
+
+We measured 100 or more calls of each operation inside the Python process on 25 December 2026. Network time is not included.
+
+**The full exercise.** The other two projects each make one optional model call, both to Groq `openai/gpt-oss-120b`. Provider usage was not logged, so these figures are **estimates**:
+
+| Model call, per run | Input tokens | Output tokens | Cost at list price | Latency |
+|---|---|---|---|---|
+| Red planner (CNC 418) | about 210 | about 370 | about 0.0003 USD | about 1 to 4 s |
+| Blue triage (CNC 411) | about 610 | about 365 | about 0.0005 USD | about 1 to 4 s |
+| GRC (CNC 419) | 0 | 0 | 0 USD | under 1 ms per operation |
+| **Total** | about 820 | about 735 | **about 0.0008 USD** | about 2 to 8 s, plus up to 6.5 s of rate-limit spacing |
+
+Output includes an assumed 300 hidden reasoning tokens per call. With both answers at the 2,048-token cap, a run would cost about 0.003 USD. Prices are Groq's on 25 December 2026: 0.33 USD per million input tokens and 0.71 USD per million output tokens ([Groq model page](https://console.groq.com/docs/model/openai/gpt-oss-120b)). On the free plan nothing is paid. The CNC 418 and CNC 411 reports explain the basis in full.
+
+## 14. Deployment and user guide
 
 ```bash
 cp .env.example .env && docker compose up -d --build
@@ -251,7 +293,7 @@ python -m pytest grc integration -q
 
 The dashboard is at `http://127.0.0.1:8019/dashboard`, and the interactive API documentation is at `/docs`. Other endpoints are `/conflicts`, `/spofs`, `/compliance/ingest-document`, `/risk/acceptance` (and `/approve`), `/csirt/escalation`, `/governance/policy-hierarchy`, `/governance/ai-models` and `/governance/sla-audit`, all under `/api/v1`. GRC needs no key. The `.env` file only configures the optional language model.
 
-## 13. Division of work
+## 15. Division of work
 
 Ownership follows our signed team contract of 25 November 2026. Every member must be able to explain the whole project.
 

@@ -1,6 +1,6 @@
 # ADR-0002 — Pluggable LLM provider, local model for targets
 
-- Status: Proposed (2026-12-18) — team to confirm who provides an API key
+- Status: Accepted (proposed 2026-12-18; as built, see the update at the end)
 - Requirements: X-10, R-SAFE-01, I-AI-01
 
 ## Context
@@ -18,3 +18,10 @@ model; the vulnerable NileCart chatbot must be a *local* LLM (handout §6: local
 ## Consequences
 Works offline with `LLM_PROVIDER=ollama` (slower, weaker). Prompts, model ids and evaluation
 results are documented in `docs/ai-components.md` for the defense.
+
+## Update (2026-12-25): as built
+- Default provider is Groq `openai/gpt-oss-120b` on the free plan. With no key, or when a call fails,
+  the agent and triage use their built-in offline behaviour (`EchoLLM`).
+- Only the Red planner and Blue triage call a model, once each per run. GRC mapping uses concept tags
+  and calls no model.
+- The NileCart chatbot is a rule-based stand-in, not an Ollama model, so exercise results repeat.

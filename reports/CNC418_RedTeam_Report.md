@@ -266,7 +266,42 @@ The third address is the cloud metadata service. The agent never contacts it dir
 
 64 automated tests cover the Red agent, out of 169 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
 
-## 10. Deployment and user guide
+## 10. Architecture decision records
+
+### ADR 1. Run everything in Docker, without EVE-NG
+
+**Context.** The course notice allows EVE-NG only for the CNC 411 lab. The team works on laptops. **Decision.** All targets, agents and services run from one `docker-compose.yml` (repository ADR-0001). **Consequences.** One command starts the lab and CI can build it. The target network has no route out. Real network appliances are not part of the tests.
+
+### ADR 2. Make the model replaceable, with an offline fallback
+
+**Context.** We have no GPU and only a free API key, and the demo must survive an API outage. **Decision.** Every model call goes through one small interface chosen in `.env`. If there is no key, or the call fails, the agent uses its built-in order (repository ADR-0002). **Consequences.** The provider can change without code changes, and the demo works offline. The offline order does not adapt to the target. ADR-0002 also planned a local model for the chatbot target. We replaced it with a rule-based stand-in so that results repeat.
+
+### ADR 3. The model plans, an oracle decides
+
+**Context.** Language models report vulnerabilities that do not exist. **Decision.** The model only orders the chains. A step counts only when a fixed oracle observes its effect, and only verified findings reach GRC. **Consequences.** A wrong model answer can waste time but cannot create a finding. Each new attack type needs its own oracle, so coverage grows more slowly.
+
+### ADR 4. Fix the target allowlist in code
+
+**Context.** An early version built the allowlist from the address typed on the command line, so a typing mistake could have widened the scope. **Decision.** The list of lab hosts is a constant, checked inside the agent before each request is sent. **Consequences.** No argument, model answer or GRC record can add a target. Adding a real lab host needs a reviewed code change.
+
+## 11. AI FinOps metrics
+
+The agent makes **one model call per run**, to order the chains. The chains and oracles use no model. We did not log token usage from the provider, so the figures for the model are **estimates, not measurements**.
+
+| Planner call, per run | Expected (estimate) | Ceiling (output cap) | Offline mode (measured) |
+|-----|---------|------|------|
+| Input tokens | about 210 | about 210 | 0 |
+| Output tokens | about 370 (70 visible, 300 assumed reasoning) | 2,048 | 0 |
+| Cost at list price | about 0.0003 USD | about 0.0015 USD | 0 |
+| Latency of the call | about 1 to 4 s | about 5 s | under 0.1 ms |
+
+On Groq's free plan the amount actually paid is zero. With Blue's triage call the whole loop makes two calls, about 1,560 tokens and 0.0008 USD, or about 0.80 USD per 1,000 runs. The free limit of 100 requests per day allows about 50 full runs.
+
+**Measured without a model.** Over 10 offline runs of the full loop in our container, the median time was 0.19 s and all 60 chains were verified. With a key, the client also leaves 6.5 s between calls to respect the limit of 10 requests per minute. That wait, not the attack, takes most of the time of a keyed run.
+
+**Basis of the estimates.** *Input tokens*: the exact prompts of our run on 25 December 2026, counted offline with the `o200k_base` tokenizer, plus about 75 tokens of chat template. *Output tokens*: the visible answer of the keyed run in section 6, plus an **assumed 300 hidden reasoning tokens**. *Ceiling*: the 2,048-token output cap in `llm.py`. *Prices*: Groq's list prices on 25 December 2026, 0.33 USD per million input tokens and 0.71 USD per million output tokens. *Latency*: a published speed of about 500 tokens per second and independent measurements of 1 to 4 seconds to the first answer token. Sources: [Groq model page](https://console.groq.com/docs/model/openai/gpt-oss-120b), [Groq rate limits](https://console.groq.com/docs/rate-limits), [Artificial Analysis](https://artificialanalysis.ai/providers/groq).
+
+## 12. Deployment and user guide
 
 Requirements: Docker Desktop, and Python 3.12 with `pip install -r red/requirements.txt -r blue/requirements.txt`.
 
@@ -286,7 +321,7 @@ Then open `http://127.0.0.1:8019/dashboard`. GRC keeps events in memory, so run 
 | `LLM_MODEL`, `LLM_API_KEY` | Model name and key. The key is never committed or printed. |
 | `LLM_MAX_TOKENS` | Limit on each answer |
 
-## 11. Division of work
+## 13. Division of work
 
 Ownership follows our signed team contract of 25 November 2026. Every member must be able to explain the whole project.
 
