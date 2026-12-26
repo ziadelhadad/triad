@@ -24,14 +24,16 @@ class Risk:
     likelihood: int           # 1..5
     impact: int               # 1..5
     methodology: str
-    inherent_score: float = 0.0
-    residual_score: float = 0.0
+    inherent_score: float | None = None   # None = not assessed yet; 0.0 is a real score
+    residual_score: float | None = None
     drivers: list[str] = field(default_factory=list)   # explanation / evidence (G-SAFE-02)
     controls_applied: list[str] = field(default_factory=list)
 
     @property
     def band(self) -> str:
-        s = self.residual_score or self.inherent_score
+        s = self.residual_score if self.residual_score is not None else self.inherent_score
+        if s is None:
+            return "Unassessed"
         return ("Low" if s <= 5 else "Medium" if s <= 12 else "High" if s <= 19 else "Critical")
 
 
@@ -97,7 +99,14 @@ class RiskEngine:
         return self.assess(risk, self._effectiveness(risk))
 
     def apply_containment(self, risk: Risk, *, control_id: str, effectiveness: float) -> Risk:
-        """A Blue containment/patch reduces residual risk; recorded, not hidden in a score."""
+        """A Blue containment/patch reduces residual risk; recorded, not hidden in a score.
+
+        Effectiveness = baseline for having controls in place (1 - 0.6^n, so 40% for one control)
+        plus the measured/assumed effect of THIS containment, capped at 100%. The two parts are
+        separate assumptions, not test results: one control at 0.5 gives 0.4 + 0.5 = 0.9. The same
+        control_id counts once in n, so repeating a containment does not lower the risk again.
+        Only the latest containment's own effect is added. A later finding re-scores with the
+        baseline alone, so new attack evidence raises the risk again."""
         if control_id not in risk.controls_applied:
             risk.controls_applied.append(control_id)
         risk.drivers.append(f"containment {control_id} applied (effectiveness {effectiveness:.0%})")

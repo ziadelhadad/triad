@@ -43,6 +43,8 @@ def _now() -> str:
 
 
 def _incident_event(finding_event: dict, *, approver: str) -> dict:
+    """Fixed integration fixture. The timings and confidence below are example values, NOT
+    measurements. Measured timings come from scripts/demo_live.py (live_demo.build_incident_event)."""
     import uuid
     fp = finding_event["payload"]
     run = finding_event["exercise_run_id"]

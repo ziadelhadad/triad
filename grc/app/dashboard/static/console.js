@@ -140,16 +140,22 @@ function render() {
   const v = view(); $("#main").innerHTML = { overview, risk, red, blue }[v]();
   $$("#tabs a").forEach(a => a.hash === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); draw();
 }
-let seen = "";
+let seen = "", lastOk = "";
 async function poll() {
-  try {
-    const [r, i, f] = await Promise.all(["risk/register", "incidents", "findings"].map(p => get("/api/v1/" + p)));
+  // Each part refreshes on its own: if one endpoint fails, the others still update and the old
+  // data of the failed one stays on screen, labelled as old.
+  const parts = ["risk/register", "incidents", "findings"];
+  const res = await Promise.allSettled(parts.map(p => get("/api/v1/" + p)));
+  const down = parts.filter((_, n) => res[n].status === "rejected");
+  if (down.length < parts.length) {
+    const [r, i, f] = [S.risk, S.incidents, S.findings].map((old, n) => res[n].status === "fulfilled" ? res[n].value : old);
     const now = JSON.stringify([r, i, f]), first = !seen;
     if (now !== seen) { const old = S.risk; seen = now; Object.assign(S, { risk: r, incidents: i, findings: f });
       if (first || !$("#main").contains(document.activeElement) || view() !== "risk") render();
       if (!first) r.forEach(x => { if (old.find(o => o.asset_id === x.asset_id)?.residual !== x.residual) $(`[data-pick="${CSS.escape(x.asset_id)}"]`)?.classList.add("fresh"); }); }
-    $("#live").innerHTML = `<b>Live</b><span>, updated</span> ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
-  } catch { $("#live").innerHTML = "<b>Not connected.</b> Retrying"; }
+    if (down.length) $("#live").innerHTML = `<b>Partly connected.</b> Old data for ${down.map(p => p.split("/")[0]).join(", ")}. Retrying`;
+    else { lastOk = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); $("#live").innerHTML = `<b>Live</b><span>, updated</span> ${lastOk}`; }
+  } else $("#live").innerHTML = `<b>Not connected.</b> Retrying${lastOk ? `. Data is from ${lastOk}` : ""}`;
   setTimeout(poll, POLL_MS);
 }
 const loadMaps = async () => { S.maps = await get(`/api/v1/mappings?source=${encodeURIComponent(S.from)}&target=${encodeURIComponent(S.to)}`).catch(() => []); if ($("#mapBody")) $("#mapBody").innerHTML = mapRows(); };

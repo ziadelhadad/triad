@@ -23,3 +23,14 @@ show where the model's blind spots are and how it fails safe rather than silentl
 ```bash
 python -m pytest blue -q
 ```
+
+## HTTP service (port 8011)
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | Says which detector is live (rules) and that ML is offline only |
+| `POST /api/v1/detect` | `{"source": "web", "records": [...]}` to explained alerts, rules only |
+| `POST /api/v1/triage` | One alert to a priority and next step |
+| `POST /api/v1/containment/execute` | Approval gate, then the vendor command. **Simulated**, nothing is sent |
+| `GET /api/v1/containment/audit` | Every decision since the service started |
+
+If GRC cannot be reached, the asset counts as protected and a person must decide. The API has no login.

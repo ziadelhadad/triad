@@ -1,15 +1,108 @@
 {
-  "name": "Cyber Pulse — Breach-notification alert (glue)",
+  "id": "cyberpulseBreach",
+  "name": "Cyber Pulse — Breach-notification draft (glue)",
   "nodes": [
-    {"parameters": {"httpMethod": "POST", "path": "triad/breach"}, "name": "Webhook: incident+AAR", "type": "n8n-nodes-base.webhook", "typeVersion": 1, "position": [240, 300], "webhookId": "triad-breach"},
-    {"parameters": {"conditions": {"string": [{"value1": "={{$json[\"notification_deadlines\"][\"GDPR\"]}}", "operation": "isNotEmpty"}]}}, "name": "Has 72h deadline?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 300]},
-    {"parameters": {"subject": "=Cyber Pulse breach clock: notify by {{$json[\"notification_deadlines\"][\"GDPR\"]}}", "text": "=Incident {{$json[\"incident_id\"]}} on {{$json[\"asset_id\"]}} may require GDPR/PDPL notification within 72h."}, "name": "Alert DPO", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [680, 300]}
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "triad/breach",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Webhook: incident+AAR",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "webhook-incident+aar",
+      "webhookId": "triad-breach"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.notification_deadlines?.GDPR || $json.body.notification_deadlines?.PDPL || '' }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        },
+        "combineOperation": "all"
+      },
+      "name": "Has 72h deadline?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "id": "has-72h-deadline"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({status: 'draft', delivered: false, notify_by: $json.body.notification_deadlines.GDPR || $json.body.notification_deadlines.PDPL, text: 'Incident ' + $json.body.incident_id + ' on ' + $json.body.asset_id + ' may need a GDPR/PDPL notification within 72 hours.'}) }}",
+        "options": {}
+      },
+      "name": "Draft DPO notice (not sent)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        680,
+        220
+      ],
+      "id": "draft-dpo-notice-(not-sent)"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({status: 'no_deadline', delivered: false}) }}",
+        "options": {}
+      },
+      "name": "No deadline",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        680,
+        400
+      ],
+      "id": "no-deadline"
+    }
   ],
   "connections": {
-    "Webhook: incident+AAR": {"main": [[{"node": "Has 72h deadline?", "type": "main", "index": 0}]]},
-    "Has 72h deadline?": {"main": [[{"node": "Alert DPO", "type": "main", "index": 0}]]}
+    "Webhook: incident+AAR": {
+      "main": [
+        [
+          {
+            "node": "Has 72h deadline?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has 72h deadline?": {
+      "main": [
+        [
+          {
+            "node": "Draft DPO notice (not sent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No deadline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
   "active": false,
   "settings": {},
-  "_note": "Glue only: alerting on the AAR deadline computed by grc/app/triad_grc/aar.py."
+  "_note": "Writes a draft only. No mail node is connected, so nothing reaches a DPO until a person sends it."
 }

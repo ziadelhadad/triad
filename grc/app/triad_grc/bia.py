@@ -18,19 +18,28 @@ class BIAResult:
     rto_minutes: int
     wrt_minutes: int
     mtd_minutes: int
-    rpo_minutes: int
+    rpo_minutes: int | None      # None = not defined; 0 = no data loss tolerated
     recovery_ok: bool
     rpo_defined: bool
     slack_minutes: int
     messages: list[str]
+    rpo_achievable: bool | None = None   # None = no backup evidence was supplied
 
     @property
     def valid(self) -> bool:
-        return self.recovery_ok and self.rpo_defined
+        """The objectives are set and consistent, and no supplied backup evidence contradicts them.
+        This does not prove recovery works: check rpo_achievable for that."""
+        return self.recovery_ok and self.rpo_defined and self.rpo_achievable is not False
 
 
 def validate_bia(asset_id: str, *, rto_minutes: int, wrt_minutes: int, mtd_minutes: int,
-                 rpo_minutes: int | None) -> BIAResult:
+                 rpo_minutes: int | None, backup_age_minutes: int | None = None) -> BIAResult:
+    """backup_age_minutes: age of the newest usable recovery point. Leave it out when there is no
+    evidence; the result then says the RPO is a target that nobody has verified."""
+    for name, value in (("rto", rto_minutes), ("wrt", wrt_minutes), ("mtd", mtd_minutes),
+                        ("rpo", rpo_minutes), ("backup_age", backup_age_minutes)):
+        if value is not None and value < 0:
+            raise ValueError(f"{name}_minutes cannot be negative (got {value})")
     messages: list[str] = []
     recovery_sum = rto_minutes + wrt_minutes
     recovery_ok = recovery_sum <= mtd_minutes
@@ -45,8 +54,15 @@ def validate_bia(asset_id: str, *, rto_minutes: int, wrt_minutes: int, mtd_minut
         messages.append("VIOLATION: RPO not defined — data-loss tolerance must be set, not left blank")
     else:
         messages.append(f"RPO = {rpo_minutes} min (independent data-loss bound)")
-    return BIAResult(asset_id, rto_minutes, wrt_minutes, mtd_minutes, rpo_minutes or -1,
-                     recovery_ok, rpo_defined, slack, messages)
+    rpo_achievable = None
+    if rpo_defined and backup_age_minutes is not None:
+        rpo_achievable = backup_age_minutes <= rpo_minutes
+        messages.append(f"newest recovery point is {backup_age_minutes} min old: RPO "
+                        + ("met" if rpo_achievable else "VIOLATION, more data would be lost than allowed"))
+    elif rpo_defined:
+        messages.append("RPO is a target only: no backup evidence supplied, capability not verified")
+    return BIAResult(asset_id, rto_minutes, wrt_minutes, mtd_minutes, rpo_minutes,
+                     recovery_ok, rpo_defined, slack, messages, rpo_achievable)
 
 
 # Resumption strategies ordered by how fast they bring service back (and cost).

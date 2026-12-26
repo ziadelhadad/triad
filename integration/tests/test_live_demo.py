@@ -81,3 +81,12 @@ def test_risk_drops_only_after_human_approval(approver, nilecart, grc, capsys):
 def test_rejected_event_is_reported(grc):
     with pytest.raises(live_demo.GRCRejected):
         live_demo.publish(grc, "findings", {"event_type": "red.finding"})
+
+
+def test_demo_says_so_when_grc_did_not_store_an_event(capsys):
+    live_demo.warn_if_not_stored({"accepted": True, "duplicate": False})
+    assert capsys.readouterr().out == ""
+    live_demo.warn_if_not_stored({"accepted": False, "duplicate": True})
+    live_demo.warn_if_not_stored({"accepted": False, "duplicate": False, "stale": True})
+    out = capsys.readouterr().out
+    assert "duplicate" in out and "older than" in out
