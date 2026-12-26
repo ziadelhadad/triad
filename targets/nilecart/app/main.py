@@ -1,4 +1,4 @@
-"""NileCart — the synthetic vulnerable target enterprise app for the TRIAD exercise.
+"""NileCart — the synthetic vulnerable target enterprise app for the Cyber Pulse exercise.
 
 This is a DELIBERATELY VULNERABLE service. It only ever runs inside the isolated `internal`
 Docker network and only holds synthetic data. The flaws mirror targets/nilecart/app's mock used in

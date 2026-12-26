@@ -1,5 +1,5 @@
 # Integrated Bonus Challenge — The Red–Blue–GRC Enterprise Platform
-## TRIAD: Master Integration, Interoperability and Operational Readiness
+## Cyber Pulse: Master Integration, Interoperability and Operational Readiness
 
 **Course:** CNC 418 / 411 / 419 · Section 2 · **Instructor:** Dr. Muhammad Hataba · E-JUST
 **Team:** Zeyad Mahmoud Elhadad (320230091) · Khaled Hassan Ezz (320230103) · Habiba Mahmoud Shehata
@@ -11,7 +11,7 @@ The bonus is extra credit on top of the three mandatory projects; it does not re
 
 ## 1. The Unified Challenge
 
-TRIAD makes the three independently assessed systems operate as one enterprise capability. The goal
+Cyber Pulse makes the three independently assessed systems operate as one enterprise capability. The goal
 is operational integration, not three dashboards behind one login: the components exchange meaningful
 information, react to one another, and preserve traceability across an exercise's lifecycle.
 
@@ -20,6 +20,8 @@ information, react to one another, and preserve traceability across an exercise'
 One synthetic enterprise, **NileCart**, with assets, services, identities, dependencies, criticality
 tiers and recovery requirements (`integration/mocks/assets.json`). GRC owns the asset identities;
 Red and Blue consume them — they never invent their own `asset_id`.
+
+![Figure 1. Integrated architecture and data flow. Each arrow is a message in a shared, versioned format, and `exercise_run_id` links the finding, the alert, the incident and the risk change.](img/architecture.png){width=92%}
 
 ## 3. End-to-End Information Flow (the Purple loop)
 
@@ -66,7 +68,7 @@ with all six attack chains; its output is in section 6 of each course report.
 ## 5. Operational Experience & Traceability
 
 Every record links back: **asset → finding → incident → risk update → AAR**. The incident's
-`provenance.derived_from` names the finding; the finding names the asset. The TRIAD console shows this
+`provenance.derived_from` names the finding; the finding names the asset. The Cyber Pulse console shows this
 chain on its Risk and Red views, and `GET /api/v1/mappings` and the risk register expose the same
 links over the API.
 
@@ -74,9 +76,14 @@ links over the API.
 
 `integration/tests/test_failure_injection.py` shows the enterprise record staying correct under a
 storm of duplicates, garbage/malformed events, out-of-order delivery, and partial availability (one
-subsystem silent). Both cases pass:
+subsystem silent). `scripts/panel_checks.py payloads` sends the same cases to the GRC API. A broken or
+repeated message never moves the risk (error texts shortened):
 ```
-integration/tests/test_failure_injection.py ..            2 passed
+valid finding            HTTP 200  {'accepted': True, 'duplicate': False}             risk=20.0
+same finding again       HTTP 200  {'accepted': False, 'duplicate': True}             risk=20.0
+missing cwe_id           HTTP 422  ["<root>: 'cwe_id' is a required property"]        risk=20.0
+timestamp 'yesterday'    HTTP 422  ["observed_at: 'yesterday' is not a 'date-time'"]  risk=20.0
+asset GRC does not know  HTTP 422  ['unknown target_asset AST-UNKNOWN']               risk=20.0
 ```
 
 ## 7. Adversarial Capability
@@ -92,8 +99,20 @@ Blue signature evaded (signature keys on RC4 (0x17); AES tickets (0x12) are not 
   FAIL-SAFE: no disruptive auto-containment. GRC raises residual to reflect unverified exposure
 GRC residual now 10.5 (Medium)      [baseline was 7.0]
 ```
-The other two variants (slow password spray under the five-user rule, padded DNS tunnel under the
-entropy threshold) behave the same way. The trained ML detector does catch sprays of this shape; see
+The other two variants behave the same way:
+```
+=== password_spray_slow ===
+Red launched evasive variant 'password_spray_slow' (T1110.003); Blue detection confidence 0.0
+Blue signature evaded (signature requires >=5 distinct users; 4 slips under it);
+  FAIL-SAFE: no disruptive auto-containment. GRC raises residual to reflect unverified exposure
+GRC residual now 10.5 (Medium)
+=== dns_tunnel_padded ===
+Red launched evasive variant 'dns_tunnel_padded' (T1071.004); Blue detection confidence 0.0
+Blue signature evaded (entropy anomaly needs mean >=3.5 bits; padded dictionary labels stay below);
+  FAIL-SAFE: no disruptive auto-containment. GRC raises residual to reflect unverified exposure
+GRC residual now 10.5 (Medium)
+```
+"Fail safe" does not mean "detected": all three attacks were missed, and the register shows the gap. The trained ML detector does catch sprays of this shape; see
 the Blue report, section 5.
 
 ## 8. AI Engineering & Accountability
@@ -111,7 +130,7 @@ All offensive activity and containment stay on the isolated Docker network; the 
 remains mandatory; only synthetic data is used; high-impact actions require authorisation and are
 audited.
 
-## 10. Joint Purple Team Demonstration (plan)
+## 10. Joint Purple Team Demonstration
 
 The demo is the Section-7 five-step scenario: GRC context → Red exercise → Blue detect/contain → GRC
 risk update → traceability walk-through, run as one continuous take with the team ready for an injected
@@ -121,7 +140,7 @@ variation. `scripts/demo_live.py` (or `scripts\demo.ps1 live` on Windows) runs t
 
 | Evidence | Status |
 |---|---|
-| Integrated architecture & data-flow diagram | Done — `docs/architecture.md` |
+| Integrated architecture & data-flow diagram | Done — Figure 1 and `docs/architecture.md` |
 | API contracts, example requests/responses, identifiers, lifecycle | Done — `integration/` |
 | Reproducible end-to-end scenario with correlated records | Done — `purple_loop.py` and `demo_live.py` |
 | Failure-oriented testing evidence | Done — `test_failure_injection.py` and the evasion round in `closed_loop.py` |

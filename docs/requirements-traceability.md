@@ -1,4 +1,4 @@
-# TRIAD — Requirements Traceability Matrix
+# Cyber Pulse — Requirements Traceability Matrix
 
 Source: *The Integrated Cybersecurity Capstone* handout (Dr. M. Hataba, Fall 2026) and the
 instructor's EVE-NG / SRS-compliance notice. Every "must", graded challenge, deliverable
@@ -13,7 +13,7 @@ item and data-exchange field is listed once, with an owner and the evidence that
 - Status: `TODO` · `WIP` · `DONE` · `STRETCH` (graded stretch / extra credit, not mandatory).
 
 **Status summary (as of 2026-12-25, reconciled against code + tests on `main` + the combined submission branch):**
-**148 DONE · 9 WIP · 13 TODO · 1 STRETCH.** A row is `DONE` only where code, a passing test, or
+**148 DONE · 9 WIP · 13 TODO · 1 STRETCH.** (181 automated tests pass.) A row is `DONE` only where code, a passing test, or
 written report text proves it. PR #25 adds a second live attack chain (`api_chain`, C2) against
 NileCart that flips five previously-open rows to DONE: SSRF (R-WEB-03), CORS (R-WEB-05),
 clickjacking (R-WEB-06), privilege escalation via mass assignment (R-BL-04) and exposed-endpoint

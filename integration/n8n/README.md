@@ -2,7 +2,7 @@
 
 Per Dr. Hataba's rules, n8n is **self-hosted in docker-compose** and used for **glue only** —
 webhooks, human approvals and alerts — never as the core engine. Import these JSON files in the n8n
-UI (Settings → Import). They call the TRIAD APIs; they contain no secrets (set credentials in n8n).
+UI (Settings → Import). They call the Cyber Pulse APIs; they contain no secrets (set credentials in n8n).
 
 | File | Purpose |
 |---|---|

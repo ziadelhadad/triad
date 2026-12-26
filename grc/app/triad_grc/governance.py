@@ -63,7 +63,7 @@ class AIModelEntry:
 
 def default_ai_model_register() -> list[dict]:
     """The platform's own AI components, governed under ISO/IEC 42001 (G-ING-04). This is the
-    register a GRC assessor would review — TRIAD governs the AI it ships, not just the enterprise's."""
+    register a GRC assessor would review — Cyber Pulse governs the AI it ships, not just the enterprise's."""
     entries = [
         AIModelEntry(
             "red-planner", "red",

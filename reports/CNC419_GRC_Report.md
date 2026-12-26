@@ -1,4 +1,4 @@
-# TRIAD GRC and Resilience Platform
+# Cyber Pulse GRC and Resilience Platform
 
 ::: {.sub}
 Standard-neutral governance, risk and compliance for the NileCart enterprise
@@ -19,7 +19,7 @@ Egypt-Japan University of Science and Technology (E-JUST)
 
 ## 1. Overview
 
-GRC work is often a spreadsheet that nobody updates between audits. TRIAD keeps a live risk register instead. A verified attack raises an asset's risk, and a recorded containment lowers it. Each change shows its cause. The same platform compares regulations, picks safeguards within a budget, checks recovery targets and drafts the review after an incident.
+GRC work is often a spreadsheet that nobody updates between audits. Cyber Pulse keeps a live risk register instead. A verified attack raises an asset's risk, and a recorded containment lowers it. Each change shows its cause. The same platform compares regulations, picks safeguards within a budget, checks recovery targets and drafts the review after an incident.
 
 In the joint run on 25 December 2026, the web shop's risk rose from 10 to 25 out of 25 as the Red Team's verified findings arrived. It fell to 2.5 after a human approved Blue's containment. Every number in this report comes from the project's code, and all company data is synthetic.
 
@@ -95,7 +95,7 @@ A control can map to many others. Each mapping stores its rationale and both sou
  "rationale": "PCI-DSS:3.5 and NIST-800-53:SC-13 both address cryptography, encryption; ..."}
 ```
 
-**An unseen document.** The platform accepts one at `POST /api/v1/compliance/ingest-document` (raw text, or a PDF when `pypdf` is installed), so a reviewer can upload a regulation the system has never seen and get back its requirements, mappings, gaps and conflicts. We gave the engine a four-section payment regulation that we wrote for this test:
+**An unseen document.** The platform accepts one at `POST /api/v1/compliance/ingest-document` (raw text, or a PDF when `pypdf` is installed), so a reviewer can upload a regulation the system has never seen and get back its requirements, mappings, gaps and conflicts. We gave the engine a four-section payment regulation that we wrote for this test (`grc/standards/samples/`):
 
 | Section of the new document | Strongest matches found |
 |---|---|
@@ -110,7 +110,7 @@ Section 4 asks for a yearly exercise with suppliers. No concept tag covers that,
 
 **Conflicts.** GDPR Article 17 gives people the right to have their data erased. PDPL Article 18 requires a sender of electronic marketing to keep the consent record for three years after the last message. For the same customer, an erasure request and the retention duty pull in opposite directions. The engine reports this pair to a person and does not choose a side. It also flagged Section 2 of the unseen document, which has its own minimum retention period.
 
-![Figure 2. The flagged conflict and a framework comparison in the TRIAD console.](img/grc-conflict.png)
+![Figure 2. The flagged conflict and a framework comparison in the Cyber Pulse console.](img/grc-conflict.png)
 
 **Traceability.** `trace()` returns a requirement, its mapped controls and whether it is fully covered. Each policy tier names the control it comes from. The link from a control to stored evidence and to a specific risk is still made by a person.
 
@@ -237,7 +237,7 @@ All assets, costs, clauses and incidents are synthetic, and no personal data is 
 
 ## 11. Testing and SRS coverage
 
-45 automated tests cover the GRC platform, and 22 more cover the integration, out of 169 for the whole project. All pass. They include both risk methods, valid and invalid recovery targets, the optimizer, the conflict, an unseen document, and storms of duplicate, late and malformed events.
+45 automated tests cover the GRC platform, and 33 more cover the integration, out of 181 for the whole project. All pass. They include both risk methods, valid and invalid recovery targets, the optimizer, the conflict, an unseen document, and storms of duplicate, late and malformed events.
 
 The course names SRS items M01 to M12 and E01 to E08. We did not have the official list, so the codes below follow **our own mapping** in our SRS document (`docs/submission/SRS.md`). The other codes are in the CNC 418 and CNC 411 reports.
 

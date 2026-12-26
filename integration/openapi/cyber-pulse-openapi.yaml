@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
-  title: TRIAD Cross-Course API (Red–Blue–GRC)
+  title: Cyber Pulse Cross-Course API (Red–Blue–GRC)
   version: "1.0.0"
   description: >
-    Frozen v1 contract for the TRIAD platform. GRC serves these endpoints; Red and Blue are clients.
+    Frozen v1 contract for the Cyber Pulse platform. GRC serves these endpoints; Red and Blue are clients.
     Payload shapes are the authoritative JSON Schemas in integration/schemas/*.schema.json.
     Shared identifiers and conventions: see integration/CONTRACTS.md.
 servers:

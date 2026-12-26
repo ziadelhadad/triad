@@ -39,7 +39,7 @@ def test_spofs_endpoint_flags_db():
 
 def test_dashboard_served():
     r = client.get("/dashboard")
-    assert r.status_code == 200 and "TRIAD" in r.text and "risk register" in r.text.lower()
+    assert r.status_code == 200 and "Cyber Pulse" in r.text and "risk register" in r.text.lower()
 
 
 def test_dashboard_assets_served():

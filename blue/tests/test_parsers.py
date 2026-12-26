@@ -31,3 +31,10 @@ def test_linux_failed_and_sudo():
     assert f.action == "login_failure" and f.user == "root" and f.src_ip == "10.50.66.6"
     s = parse_linux_auth("Dec 18 13:06:01 pay-srv sudo:   bob : TTY=pts/0 ; USER=root ; COMMAND=/bin/bash")
     assert s.action == "sudo" and s.user == "root"
+
+
+def test_web_record_with_broken_status_does_not_stop_the_pipeline():
+    from triad_blue.parsers import parse_web_access
+    for bad in ("not-a-number", None, {}):
+        e = parse_web_access({"path": "/api/login", "status": bad, "note": "sqli_bypass"})
+        assert e.outcome == "failure" and e.action == "sqli_attempt"

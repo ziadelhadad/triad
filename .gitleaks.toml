@@ -1,4 +1,4 @@
-# gitleaks configuration for the TRIAD repo.
+# gitleaks configuration for the Cyber Pulse repo.
 # Keeps all of gitleaks' default rules, but allowlists the SYNTHETIC values that
 # the deliberately-vulnerable NileCart target hands out on purpose (so an SSRF/
 # secret-leak finding can be proven). None of these are real credentials.

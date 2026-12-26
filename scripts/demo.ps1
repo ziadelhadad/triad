@@ -1,5 +1,5 @@
 <#
-    TRIAD demo launcher for Windows PowerShell (no bash needed).
+    Cyber Pulse demo launcher for Windows PowerShell (no bash needed).
 
     Usage:
         powershell -ExecutionPolicy Bypass -File scripts\demo.ps1 up       # start NileCart + GRC (Docker)

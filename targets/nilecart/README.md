@@ -1,6 +1,6 @@
 # NileCart — synthetic vulnerable target
 
-Deliberately vulnerable FastAPI app, the enterprise under test in the TRIAD exercise. **Runs only on
+Deliberately vulnerable FastAPI app, the enterprise under test in the Cyber Pulse exercise. **Runs only on
 the isolated `internal` Docker network; synthetic data only; never expose it.**
 
 | Flaw | Endpoint | CWE | Red domain |

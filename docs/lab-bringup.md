@@ -43,7 +43,10 @@ Watch the risk move on http://127.0.0.1:8019/dashboard. Flag `--web-only` runs j
 - **Windows AD / Kerberos**: a Samba AD DC container produces real 4768/4769 events (kerberoast).
 - **Linux auth**: container `auth.log` (SSH brute force, sudo) → `parse_linux_auth`.
 - **Firewall**: an emulator container emits FortiGate/Cisco ASA formatted lines → their parsers.
-These container log formats are byte-identical to the vendors', so the parsers are production-shaped.
+These container log formats follow the vendors' own layout, so the parsers are production-shaped. The
+live `lab` profile (Samba AD, Linux host, firewall emulator) is wired in compose but was not run for
+the submitted results; the detectors are exercised on the generator's output, which is identical in
+format (`scripts/run_lab_scenarios.py`).
 
 ## Running it on Windows PowerShell (no bash)
 Every demo has a pure-Python entry point and a PowerShell launcher, so nothing needs a bash shell:

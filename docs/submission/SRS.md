@@ -1,10 +1,13 @@
 # Software Requirements Specification (SRS)
-## TRIAD — Integrated AI-Driven Red–Blue–GRC Cybersecurity Platform
+## Cyber Pulse — Integrated AI-Driven Red–Blue–GRC Cybersecurity Platform
 
 **Course:** CNC 418 / 411 / 419 · Section 2 · E-JUST · **Instructor:** Dr. Muhammad Hataba
 **Team:** Zeyad Mahmoud Elhadad (320230091) · Khaled Hassan Ezz (320230103) · Habiba Mahmoud
 Shehata (320230107, leader) · Raneen Mohamed (320230121) · Roqaia Ashraf Shehab (320230125)
-**Version:** 1.2 (final) · **Date:** 2026-12-26
+**Version:** 1.3 (final) · **Date:** 2026-12-26
+
+**Name.** The team and project are called Cyber Pulse. The signed contract and the proposal use the earlier
+working name, TRIAD, and some internal code names (`triad_red`, `triad_blue`, `triad_grc`) still do.
 
 **Numbering.** The course refers to SRS items M01–M12 and E01–E08. The codes in sections 3 and 4 are the
 team's own mapping of the three project specifications and the bonus challenge. Each item is traced to
@@ -15,7 +18,7 @@ the requirement matrix in `docs/requirements-traceability.md`.
 ## 1. Introduction
 
 ### 1.1 Purpose
-TRIAD is one platform composed of three independently assessable subsystems — an AI Red Team agent
+Cyber Pulse is one platform composed of three independently assessable subsystems — an AI Red Team agent
 (CNC 418), a vendor-agnostic AI Blue Team pipeline (CNC 411), and a standard-neutral AI GRC &
 resilience platform (CNC 419) — plus an integration layer that lets them operate as one enterprise
 capability (the bonus challenge).
@@ -31,7 +34,7 @@ objective) · assurance ∈ {ai_generated, verified, human_approved}.
 
 ### 1.4 References
 Capstone handout; `docs/requirements-traceability.md`; `integration/CONTRACTS.md`;
-`integration/openapi/triad-openapi.yaml`; `integration/schemas/*.schema.json`.
+`integration/openapi/cyber-pulse-openapi.yaml`; `integration/schemas/*.schema.json`.
 
 ## 2. Overall Description
 
@@ -83,12 +86,12 @@ high-impact containment requires human sign-off; schemas are frozen at v1.
 - **Reproducibility:** `docker compose up` on a clean machine; CI builds and health-checks all services.
 - **Security/safety:** isolated network; allowlist; synthetic data; human sign-off for high-impact actions.
 - **Auditability:** every cross-service record carries `assurance` and `provenance`.
-- **Testability:** 160+ automated tests across the four subsystems (red, blue, grc, integration).
+- **Testability:** 181 automated tests across the four subsystems (red, blue, grc, integration).
 - **Explainability:** no AI decision is accepted on a bare confidence score.
 
 ## 6. Data & Interface Requirements
 Frozen v1 schemas (`integration/schemas/`), the OpenAPI 3.0 contract
-(`integration/openapi/triad-openapi.yaml`), and the identifier/timestamp/lifecycle conventions in
+(`integration/openapi/cyber-pulse-openapi.yaml`), and the identifier/timestamp/lifecycle conventions in
 `integration/CONTRACTS.md`.
 
 ## 7. Traceability

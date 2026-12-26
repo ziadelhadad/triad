@@ -1,4 +1,4 @@
-# TRIAD Blue Team Pipeline
+# Cyber Pulse Blue Team Pipeline
 
 ::: {.sub}
 Vendor-neutral, AI-assisted detection and response for the NileCart lab
@@ -25,13 +25,13 @@ Three results matter most:
 
 - All three multi-stage lab scenarios (network, Windows/Active Directory and Linux) raise the expected alerts.
 - On a deliberately hard labeled dataset, rules alone reach an F1-score of 0.67. The ML detector reaches 0.96, with an important caution explained in section 5.3.
-- In the joint exercise, Blue recognised the Red Team's traffic by its exercise tag. After a human approved the containment, GRC lowered the shop's risk from 25 to 2.5.
+- In the joint exercise, Blue detected eight attack classes in the shop's real access log. After a human approved the containment, GRC lowered the shop's risk from 25 to 2.5.
 
 The lab is simulated in Docker, and containment commands are generated but not executed. Section 8 explains what that means for these results.
 
 ## 2. System architecture
 
-![Figure 1. How the three course projects connect. This report covers the blue box.](img/architecture.png)
+![Figure 1. How the three course projects connect. This report covers the blue box.](img/architecture.png){width=84%}
 
 Data flows in one direction: vendor log, parser, unified event, detector, explained alert, containment decision, human approval, incident record for GRC. The code is in `blue/app/triad_blue/`.
 
@@ -45,7 +45,7 @@ Data flows in one direction: vendor log, parser, unified event, detector, explai
 | `drift.py` | Modified attacks that the detector was not tuned for |
 | `soar.py` | One containment decision, five vendor adapters, approval gate and audit log |
 
-**Workflow across the three courses.** Red tags its traffic with `X-Exercise-Run-ID`. NileCart writes that tag to its access log, and Blue selects the run by it. Blue reads the asset's criticality tier and protection flag from GRC before it acts, then sends the incident and its timings back.
+**Workflow across the three courses.** Red tags its traffic with `X-Exercise-Run-ID`, and NileCart writes that tag to its access log. The demo uses the tag only to pick the log lines of the current run. **The detector does not use it.** With the tag removed or wrong, the same log gives the same alert, and the tag is not one of the 12 ML features (`scripts/panel_checks.py no-run-id`). Blue reads the asset's criticality tier and protection flag from GRC before it acts, then sends the incident and its timings back.
 
 ## 3. Tools and lab
 
@@ -141,7 +141,25 @@ S3 — Linux: SSH brute force -> sudo abuse -> cron persistence
 All three scenarios detected.
 ```
 
-The incident record contains every field in the handout: `incident_id`, `exercise_run_id`, `target_asset`, `mitre_technique_id`, `mttd_sec`, `mttc_sec`, `mttr_sec`, `containment_action` and `residual_status`. If nobody approves, the incident stays `open` and GRC does not lower the risk.
+This is the incident record that GRC received in a joint run on 26 December 2026. The evidence list is shortened to two of eight entries. If nobody approves, the incident stays `open` and GRC does not lower the risk.
+
+```
+{"incident_id": "INC-8E2113A9191C", "exercise_run_id": "EXR-20261226-CP01",
+ "target_asset": "AST-WEB-SHOP", "mitre_technique_id": "T1190", "related_finding_ids": ["FND-1A06C9950E0C"],
+ "mttd_sec": 0.1, "mttc_sec": 0.1, "mttr_sec": null, "containment_action": "block_ip",
+ "containment_vendor": "fortigate", "approved_by": "SOC analyst (test run)",
+ "residual_status": "contained", "confidence": 0.97, "assurance": "human_approved",
+ "detected_at": "2026-12-26T21:02:24.398162Z", "explanation": {
+  "summary": "127.0.0.1 exercised 8 distinct web attack classes against nilecart (run EXR-20261226-CP01)",
+  "evidence": [
+   {"source": "web access log", "detail": "SQL-injection auth bypass (CWE-89) on /api/login",
+    "event_ref": "login_ok sqli_bypass"},
+   {"source": "web access log", "event_ref": "ssrf_internal_hit",
+    "detail": "Server-side request forgery to an internal service (CWE-918) on /api/link-preview"}],
+  "top_features": [{"feature": "distinct_attack_classes", "contribution": 0.6},
+                   {"feature": "request_volume", "contribution": 0.4}],
+  "rule_ids": ["RULE-WEBATTACK-01"]}}
+```
 
 ## 5. Explainability and measured performance
 
@@ -149,7 +167,7 @@ The incident record contains every field in the handout: `incident_id`, `exercis
 
 Each alert stores a summary, a list of evidence, the features that drove it and the rule name. Confidence is a separate field. Figure 2 shows the alert from the joint exercise.
 
-![Figure 2. The incident in the TRIAD console. Each evidence line names the weakness and the path. Captured from run EXR-20261225-RPT1.](img/blue-incident.png){width=70%}
+![Figure 2. The incident in the Cyber Pulse console. Each evidence line names the weakness and the path. Captured from run EXR-20261225-RPT1.](img/blue-incident.png){width=72%}
 
 For rules, the feature weights are fixed values that we set. For the ML detector they are calculated per window with SHAP. This example is a slow password spray with four accounts, which the rule misses because it needs five:
 
@@ -253,7 +271,7 @@ The lab network is internal, and nothing in the pipeline connects to a real fire
 
 ## 9. Testing and SRS coverage
 
-38 automated tests cover the Blue pipeline, out of 169 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
+39 automated tests cover the Blue pipeline, out of 181 for the whole project. All pass. They include cases that must not raise an alert, such as one user failing to log in many times or normal domain names, and they check that evaluation data is repeatable and that each SHAP value belongs to its feature.
 
 The course names SRS items M01 to M12 and E01 to E08. We did not have the official list, so the codes below follow **our own mapping** in our SRS document (`docs/submission/SRS.md`). The other codes are in the CNC 418 and CNC 419 reports.
 
