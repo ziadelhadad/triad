@@ -49,7 +49,7 @@ ENVELOPE = _validator(BASE + "common.schema.json#/$defs/envelope")
 FINDING = _validator(BASE + "finding.schema.json")
 INCIDENT = _validator(BASE + "incident.schema.json")
 
-app = FastAPI(title="TRIAD GRC API", version="0.1.0")
+app = FastAPI(title="Cyber Pulse GRC API", version="0.1.0")
 
 ASSETS: dict[str, dict] = {a["asset_id"]: a for a in json.loads(SEED_ASSETS.read_text())}
 SEEN_EVENTS: set[str] = set()

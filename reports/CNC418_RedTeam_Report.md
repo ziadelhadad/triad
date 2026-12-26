@@ -1,4 +1,4 @@
-# TRIAD Red Team Agent
+# Cyber Pulse Red Team Agent
 
 ::: {.sub}
 AI-powered red teaming and penetration testing for the NileCart lab
@@ -21,7 +21,7 @@ Egypt-Japan University of Science and Technology (E-JUST)
 
 Manual penetration testing is deep but slow. Scanners are fast but report many false positives and miss business-logic flaws. Large language models can plan attacks, but they also claim vulnerabilities that do not exist. Our agent uses a language model only to **plan**. A fixed check, called an oracle, must observe a real effect before any step counts as a success.
 
-In the run shown in this report, the agent ran six attack chains with 18 steps against NileCart, our synthetic online shop. All 18 steps were verified, the findings went to the GRC platform as structured records, and the Blue pipeline detected the traffic by its exercise tag.
+In the run shown in this report, the agent ran six attack chains with 18 steps against NileCart, our synthetic online shop. All 18 steps were verified, the findings went to the GRC platform as structured records, and the Blue pipeline detected the attack in the shop's own access log.
 
 NileCart, its chatbot and its data are synthetic. Section 8 lists what is simulated and what we did not build.
 
@@ -76,7 +76,7 @@ The session stolen in step 2 is what makes steps 3 and 4 possible.
 
 Each of the first three steps needs the output of the one before it. A test confirms that a normal question to the chatbot leaks nothing.
 
-![Figure 2. The chatbot chain in the TRIAD console. The token leaked in step 2 opens the internal endpoint in step 3.](img/red-llm.png)
+![Figure 2. The chatbot chain in the Cyber Pulse console. The token leaked in step 2 opens the internal endpoint in step 3.](img/red-llm.png)
 
 ### 4.3 API and browser-policy weaknesses
 
@@ -89,7 +89,7 @@ Each of the first three steps needs the output of the one before it. A test conf
 
 These four are related checks on one API, run in sequence. They widen coverage, but they are not a causal chain like the two above.
 
-![Figure 3. The API finding and the web finding in the TRIAD console, with the evidence for each step. Captured from run EXR-20261225-RPT1.](img/red-findings.png)
+![Figure 3. The API finding and the web finding in the Cyber Pulse console, with the evidence for each step. Captured from run EXR-20261225-RPT1.](img/red-findings.png)
 
 ### 4.4 Checkout without payment
 
@@ -264,7 +264,7 @@ The third address is the cloud metadata service. The agent never contacts it dir
 
 ## 9. Testing and SRS coverage
 
-64 automated tests cover the Red agent, out of 169 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
+64 automated tests cover the Red agent, out of 181 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
 
 The course names SRS items M01 to M12 and E01 to E08. We did not have the official list, so the codes below follow **our own mapping** in our SRS document (`docs/submission/SRS.md`). M01 and M06 to M12 are in the CNC 411 and CNC 419 reports.
 

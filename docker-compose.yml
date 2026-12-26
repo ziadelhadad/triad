@@ -1,4 +1,4 @@
-# TRIAD — one-command lab. Everything (Red, Blue, GRC, targets, lab hosts) runs here;
+# Cyber Pulse — one-command lab. Everything (Red, Blue, GRC, targets, lab hosts) runs here;
 # EVE-NG is NOT used (docs/adr/0001). Profiles keep laptops usable:
 #   docker compose up                      core services + Juice Shop
 #   docker compose --profile llm up        + local Ollama (vulnerable chatbot model)

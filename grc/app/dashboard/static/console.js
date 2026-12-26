@@ -1,4 +1,4 @@
-/* TRIAD console: reads the GRC API every few seconds and redraws only when something changed. */
+/* Cyber Pulse console: reads the GRC API every few seconds and redraws only when something changed. */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const POLL_MS = 3000, MAX = 25;

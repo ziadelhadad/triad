@@ -1,10 +1,10 @@
-# TRIAD — Final compliance check (proposal · handout · requirements matrix)
+# Cyber Pulse — Final compliance check (proposal · handout · requirements matrix)
 
-As of 2026-12-24, on `main`. This answers three questions separately: **what has been run and seen
+As of 2026-12-26, on `main` (Cyber Pulse; GitHub repo and internal code names stay `triad`). This answers three questions separately: **what has been run and seen
 working**, **what is built but not yet run**, and **what is still missing**. Docker-only lab, no
 EVE-NG (final team decision; see ADR-0001). Target enterprise: NileCart (synthetic).
 
-Matrix status: **98 DONE · 50 WIP · 23 TODO · 1 STRETCH** (`docs/requirements-traceability.md`).
+Matrix status: **148 DONE · 9 WIP · 13 TODO · 1 STRETCH** (`docs/requirements-traceability.md`); 181 tests pass.
 
 ---
 
@@ -15,7 +15,7 @@ run as Python (ASGI TestClient + pytest), not via `docker compose`.
 
 | Area | Evidence |
 |---|---|
-| **Full test suite** | **113 tests pass** across red/blue/grc/integration (`pytest -q`). |
+| **Full test suite** | **181 tests pass** across red/blue/grc/integration (`pytest -q`). |
 | **Red — live web chain** | Chain against a running NileCart (XSS → session hijack → BOLA → negative-qty checkout); all 4 stages oracle-**verified** end-to-end. |
 | **Red — LLM/prompt-injection chain (C1)** | Indirect injection via a poisoned product review → system-prompt + service-token extraction (canary oracle) → authenticated `/internal/v1/debug` → BOLA. All stages verified in `red/tests/test_llm_chain.py`; benign chat does **not** leak (regression test). |
 | **Blue — ML detector** | scikit-learn IsolationForest + RandomForest with SHAP attributions; confusion-matrix eval (`blue/datasets/build_ml_report.py` → `ml_evaluation_report.json`): ML-only P0.99/R0.92/F1 0.95/FPR0.01, hybrid P1.0/R0.74/FPR0, rules-only P0.72/R0.63. |

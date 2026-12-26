@@ -1,0 +1,4 @@
+Section 1. Operators shall require multi-factor authentication for all remote access to payment systems.
+Section 2. Security logs shall be retained for a minimum of 24 months and be available for monitoring.
+Section 3. Operators shall report any incident involving a breach of personal data within 72 hours.
+Section 4. Operators shall hold an annual tabletop exercise with their suppliers.

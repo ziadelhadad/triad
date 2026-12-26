@@ -1,6 +1,6 @@
 # AI components — selection, prompts, context, evaluation, failure modes (I-AI-01)
 
-This documents every place TRIAD uses AI/ML, why that model was chosen, what context it is given, how
+This documents every place Cyber Pulse uses AI/ML, why that model was chosen, what context it is given, how
 it is evaluated, and how it fails safe. It is the companion to the ISO 42001 model register
 (`grc/app/triad_grc/governance.py::default_ai_model_register`).
 
@@ -24,7 +24,9 @@ it is evaluated, and how it fails safe. It is the companion to the ISO 42001 mod
   because the team runs on CPU laptops, the data is tabular, and tree models give cheap, inspectable
   **SHAP** attributions — the XAI requirement.
 - **Context / features.** Login success/fail counts and ratios, distinct accounts and source IPs,
-  RC4-ticket counts, DNS entropy/length stats, ARP-conflict count, off-hours flag.
+  RC4-ticket count and ratio, DNS counts with entropy/length stats, and a web-attack count. The
+  full list is the 12-entry `FEATURES` in `ml.py`. The run id is deliberately **not** a feature, so the
+  model cannot key on it.
 - **Evaluation.** Confusion matrix on a balanced labeled set with a false-positive-rate-capped,
   F1-maximising threshold; reported on a *clean* and a deliberately *hard* slice so the number is
   credible (`blue/datasets/build_ml_report.py`, `ml_evaluation_report.json`).
@@ -47,4 +49,4 @@ it is evaluated, and how it fails safe. It is the companion to the ISO 42001 mod
 ## 4. Verification oracles (deterministic, not AI)
 The oracles (`red/app/triad_red/oracles.py`) are intentionally **not** AI: callback, boolean/time SQLi,
 OOB, canary-leak and state-diff checks return true only on concrete evidence. They are the ground truth
-that keeps the AI honest, and the reason a TRIAD finding can be trusted.
+that keeps the AI honest, and the reason a Cyber Pulse finding can be trusted.

@@ -1,4 +1,4 @@
-# TRIAD — Integrated AI-Driven Red–Blue–GRC Cybersecurity Platform
+# Cyber Pulse — Integrated AI-Driven Red–Blue–GRC Cybersecurity Platform
 
 E-JUST capstone (Dr. Muhammad Hataba, Fall 2026) — CNC 418 Software Security · CNC 411 Fundamentals of
 Cybersecurity · CNC 419 IT Security and Risk Management.

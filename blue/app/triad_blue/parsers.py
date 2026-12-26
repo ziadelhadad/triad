@@ -90,6 +90,15 @@ def parse_linux_auth(line: str) -> Event:
                  action="other", host=host, raw={"line": line})
 
 
+def _status_code(value) -> int:
+    """HTTP status as a number. A malformed value counts as a server error, so one broken log line is
+    recorded as a failed request and never stops the pipeline or passes as a success."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 500
+
+
 def parse_web_access(rec: dict) -> Event:
     """NileCart (or any JSON web access log) record, e.g. the line NileCart writes to stdout:
     {"ts":..,"source_type":"web","host":"nilecart","src_ip":"10.10.0.9","method":"POST",
@@ -121,7 +130,7 @@ def parse_web_access(rec: dict) -> Event:
         source_type="web", category="web", action=action,
         src_ip=rec.get("src_ip"), host=rec.get("host"),
         user=rec.get("user"),
-        outcome="success" if int(rec.get("status", 0)) < 400 else "failure",
+        outcome="success" if _status_code(rec.get("status", 0)) < 400 else "failure",
         exercise_run_id=rec.get("exercise_run_id") or None,
         raw={"method": rec.get("method"), "path": path, "query": query,
              "status": rec.get("status"), "note": note, "ua": rec.get("ua")},

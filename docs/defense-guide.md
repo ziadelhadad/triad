@@ -1,4 +1,4 @@
-# TRIAD — Oral defense study guide
+# Cyber Pulse — Oral defense study guide
 
 For the live defense (15-minute demo + 30-minute Q&A with chaos tests, **no AI in the room**). Every
 member must be able to explain and defend their own part from memory. Rehearse the demo end-to-end at

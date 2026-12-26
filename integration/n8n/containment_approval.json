@@ -1,5 +1,5 @@
 {
-  "name": "TRIAD — Containment approval (glue)",
+  "name": "Cyber Pulse — Containment approval (glue)",
   "nodes": [
     {"parameters": {"httpMethod": "POST", "path": "triad/approval"}, "name": "Webhook: pending_approval", "type": "n8n-nodes-base.webhook", "typeVersion": 1, "position": [240, 300], "webhookId": "triad-approval"},
     {"parameters": {"conditions": {"string": [{"value1": "={{$json[\"action\"]}}", "value2": "pending_approval"}]}}, "name": "Is pending_approval?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 300]},

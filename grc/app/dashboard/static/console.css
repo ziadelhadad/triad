@@ -1,4 +1,4 @@
-/* TRIAD console. Three teams, three shapes: GRC yellow triangle, Red square, Blue circle.
+/* Cyber Pulse console. Three teams, three shapes: GRC yellow triangle, Red square, Blue circle.
    Those hues only ever mean a team, so severity is shown with an ink meter and a word. */
 @font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 :root{color-scheme:light;--bg:#fff;--ink:#0d0d0d;--soft:#5c5c5c;--hair:#d9d9d9;--field:#f2f2f0;--grc:#ffc700;--red:#e4002b;--blue:#0a49d6;--redtx:#c60026;--bluetx:#0a49d6;--gut:clamp(16px,3.2vw,52px)}

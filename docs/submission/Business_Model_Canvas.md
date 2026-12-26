@@ -1,7 +1,7 @@
-# Business Model Canvas — TRIAD
+# Business Model Canvas — Cyber Pulse
 
-**Product:** TRIAD — an integrated AI-driven Red–Blue–GRC cybersecurity platform.
-**Context:** E-JUST capstone (CNC 418/411/419). The canvas frames TRIAD as if it were a product for a
+**Product:** Cyber Pulse — an integrated AI-driven Red–Blue–GRC cybersecurity platform.
+**Context:** E-JUST capstone (CNC 418/411/419). The canvas frames Cyber Pulse as if it were a product for a
 mid-size enterprise security team (the synthetic customer is "NileCart", an Egyptian e-commerce firm).
 
 | Block | Content |
@@ -17,7 +17,7 @@ mid-size enterprise security team (the synthetic customer is "NileCart", an Egyp
 | **Cost Structure** | LLM inference (kept low via small models + local Ollama); compute for detection/eval; engineering and maintenance; framework licensing (e.g. paid standard texts). |
 
 ## Why the three-in-one model is the differentiator
-Enterprises today run Red, Blue and GRC as three disconnected groups with no shared data model. TRIAD's
+Enterprises today run Red, Blue and GRC as three disconnected groups with no shared data model. Cyber Pulse's
 moat is the **integration layer**: shared identifiers, a validated event store, and traceability from
 asset → finding → incident → risk → after-action review. The integrated bonus is, in product terms,
 the actual product.

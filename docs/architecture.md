@@ -1,4 +1,4 @@
-# TRIAD architecture & data flow
+# Cyber Pulse architecture & data flow
 
 ```
                         ┌───────────────────────────── GRC (CNC 419) ─────────────────────────────┐
