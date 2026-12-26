@@ -1,6 +1,6 @@
 """CSIRT escalation matrix (G-RESP / incident response). Maps an incident severity to who is
 notified, the notification window, the response action, and the next escalation tier. Deterministic
-and auditable; the dashboard and the AAR reference it so containment never stalls on "who do I call".
+and auditable, so containment never stalls on "who do I call". Served by the API only for now.
 """
 from __future__ import annotations
 
