@@ -22,15 +22,6 @@ def test_asset_profiles():
     assert client.get("/api/v1/assets/profile", params={"asset_id": "AST-NOPE"}).status_code == 404
 
 
-def test_bad_timestamp_rejected():
-    ev = copy.deepcopy(FINDING)
-    ev["event_id"] = "3d5f0b1e-7c42-4e0a-8a55-9b1f6c2d4e70"
-    ev["payload"]["observed_at"] = "yesterday"
-    r = client.post("/api/v1/findings", json=ev)
-    assert r.status_code == 422
-    assert "date-time" in str(r.json()["detail"]["errors"])
-
-
 def test_finding_is_idempotent():
     ev = copy.deepcopy(FINDING)
     first = client.post("/api/v1/findings", json=ev).json()
@@ -39,11 +30,18 @@ def test_finding_is_idempotent():
     assert second["duplicate"] is True
 
 
-def test_malformed_incident_rejected():
+def test_malformed_event_rejected():
     ev = copy.deepcopy(INCIDENT)
     del ev["payload"]["explanation"]
     r = client.post("/api/v1/incidents", json=ev)
     assert r.status_code == 422 and r.json()["detail"]["rejected"]
+
+    # Needs rfc3339-validator: without it jsonschema ignores "format": "date-time".
+    ev = copy.deepcopy(FINDING)
+    ev["event_id"] = "00000000-0000-4000-8000-000000000003"
+    ev["payload"]["observed_at"] = "yesterday"
+    r = client.post("/api/v1/findings", json=ev)
+    assert r.status_code == 422 and "date-time" in str(r.json()["detail"]["errors"])
 
 
 def test_unknown_asset_rejected():
