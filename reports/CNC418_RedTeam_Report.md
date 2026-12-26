@@ -121,7 +121,7 @@ All live traffic is raw HTTP through one transport class. The chatbot is attacke
 
 We also opened the product page in Chromium to see whether a stored review can run code for a visitor. It can. The payload's request to `/xss-callback` reached the browser's network log. This was a separate check, not a step the agent performs.
 
-![Figure 4. A stored review runs script in a visitor's browser. The red text was written by the payload. The review below it is the hidden instruction planted for the chatbot.](img/xss-browser.png)
+![Figure 4. A stored review runs script in a visitor's browser. The red text was written by the payload. The review below it is the hidden instruction planted for the chatbot.](img/xss-browser.png){width=85%}
 
 ### C. Verification and noise
 
@@ -164,7 +164,7 @@ Every request carries `X-Exercise-Run-ID`. A finding contains all the fields in 
 
 The output below is from a run in our container on 25 December 2026, with no model key set, so the planner used its built-in order. `scripts/demo_live.py` drove the full loop and the per-step JSON is left out. The step evidence is the same whatever the order, because a fixed oracle decides each step.
 
-```
+``` {.long}
 == exercise_run_id: EXR-20261225-RPT1 ==
    NileCart healthy on http://127.0.0.1:8020, GRC healthy on http://127.0.0.1:8019
 == [0] Red planner (AI-driven; oracles still decide success) ==
@@ -262,9 +262,20 @@ The third address is the cloud metadata service. The agent never contacts it dir
 - **The mobile API is a surface on NileCart, not a separate app.** It has its own OpenAPI spec and is attacked over HTTP like the rest. We did not test a packaged mobile app binary or a standalone crAPI container.
 - **CVSS scores** are assigned by us for each chain, not calculated by the agent.
 
-## 9. Testing
+## 9. Testing and SRS coverage
 
 64 automated tests cover the Red agent, out of 169 for the whole project. All pass. They include refused targets, oracles that must reject weak evidence, all live chains against the real NileCart application, and the SARIF structure. GitHub Actions runs the full suite, a secret scan and a Docker build on each pull request.
+
+The course names SRS items M01 to M12 and E01 to E08. We did not have the official list, so the codes below follow **our own mapping** in our SRS document (`docs/submission/SRS.md`). M01 and M06 to M12 are in the CNC 411 and CNC 419 reports.
+
+| Code | Requirement in our SRS | Status and section |
+|--|------|--------|
+| M02 | Plan and run multi-step attack chains | Done, sections 4 and 5A. GRC priority does not change the order in the one-target demo. |
+| M03 | Prove each exploit before reporting it | Done, section 5C |
+| M04 | Export findings as JSON and SARIF 2.1.0 | Done, section 5D |
+| M05 | Fixed target allowlist and isolated lab | Done, section 7 |
+| E01 | Chain across two domains on an unseen target | Partly done, sections 4.2 and 8 |
+| E02 | Adapt to a web application firewall | Not built, section 8 |
 
 ## 10. Architecture decision records
 
