@@ -13,7 +13,7 @@ jobs:
         with: {python-version: "3.12"}
       # scikit-learn + numpy are required by the Blue ML detector. SHAP is intentionally omitted
       # here (heavy/slow); ml.py falls back to impurity-importance attributions, which the tests cover.
-      - run: pip install pytest jsonschema rfc3339-validator fastapi httpx uvicorn numpy scikit-learn
+      - run: pip install pytest jsonschema rfc3339-validator fastapi httpx uvicorn numpy scikit-learn pyyaml
       - run: python -m pytest -q
   secrets:
     runs-on: ubuntu-latest

@@ -28,6 +28,13 @@ def publish(client: httpx.Client, kind: str, event: dict) -> dict:
     return r.json()
 
 
+def warn_if_not_stored(reply: dict) -> None:
+    """HTTP 200 also covers a repeated or outdated event, which GRC acknowledges but does not store."""
+    if not reply.get("accepted"):
+        why = "duplicate" if reply.get("duplicate") else "older than the record GRC already holds"
+        print(f"!! GRC did not store this event ({why}); the risk below does not include it.")
+
+
 def asset_profile(client: httpx.Client, asset_id: str) -> dict:
     r = client.get("/api/v1/assets/profile", params={"asset_id": asset_id})
     r.raise_for_status()

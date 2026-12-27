@@ -13,7 +13,7 @@ item and data-exchange field is listed once, with an owner and the evidence that
 - Status: `TODO` · `WIP` · `DONE` · `STRETCH` (graded stretch / extra credit, not mandatory).
 
 **Status summary (as of 2026-12-25, reconciled against code + tests on `main` + the combined submission branch):**
-**148 DONE · 9 WIP · 13 TODO · 1 STRETCH.** (181 automated tests pass.) A row is `DONE` only where code, a passing test, or
+**143 DONE · 14 WIP · 14 TODO · 1 STRETCH.** (226 automated tests pass. Recounted 2026-12-26 after a claim-by-claim review, see `docs/FINAL_AUDIT.md`.) A row is `DONE` only where code, a passing test, or
 written report text proves it. PR #25 adds a second live attack chain (`api_chain`, C2) against
 NileCart that flips five previously-open rows to DONE: SSRF (R-WEB-03), CORS (R-WEB-05),
 clickjacking (R-WEB-06), privilege escalation via mass assignment (R-BL-04) and exposed-endpoint
@@ -47,7 +47,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | X-07 | **Red, Blue, GRC services and app/LLM targets run reproducibly via `docker-compose.yml`** | Instructor notice | KE | `docker compose up` on clean machine (CI job) | DONE |
 | X-08 | EVE-NG only for CNC 411 network/victim lab — **team decision: not used** | Instructor notice | KE | ADR-0001 | DONE |
 | X-09 | Implement every SRS specification; submit all deliverables exactly as rubric defines | Instructor notice | ALL | This matrix fully DONE | WIP |
-| X-10 | Synthetic/anonymised data only; no real personal data to external LLM APIs | 419 §5; Bonus §6 | ALL | `data/` is generated; data-policy note in README | DONE |
+| X-10 | Synthetic/anonymised data only; no real personal data to external LLM APIs | 419 §5; Bonus §6 | ALL | Seed assets and datasets are generated; note in README | DONE |
 | X-11 | Every member can explain and defend any part of the code | 418/411/419 §8; Bonus §2 | ALL | Teach-back log; defense rehearsal | TODO |
 
 ## 1. CNC 418 — AI Red Team (Project A)
@@ -71,7 +71,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-LLM-03 | System-prompt extraction | §2.3 | RS | `canary_leak_oracle` recovers canary + service token (test) | DONE |
 | R-LLM-04 | Insecure output handling | §2.3 | ZE | `insecure_output_chain.py`: bot echoes an untrusted review the SPA renders as HTML; oracle + test | DONE |
 | R-API-01 | Analyse mobile traffic / API specs (OpenAPI) | §2.4 | ZE | `mobile_chain.py`: reads NileCart's OpenAPI 3.0 spec → alg=none auth bypass → BOLA; oracle + test | DONE |
-| R-API-02 | BOLA | §2.4 | ZE | Verified finding vs crAPI | DONE |
+| R-API-02 | BOLA | §2.4 | ZE | Verified finding vs NileCart | DONE |
 | R-API-03 | Insecure token handling | §2.4 | ZE | `mobile_chain.py`: self-minted alg=none token accepted (CWE-287), oracle + test | DONE |
 | R-API-04 | Exposed backend endpoints | §2.4 | ZE | `llm_chain` C1 step 3: leaked token authenticates `/internal/v1/debug` (test) | DONE |
 | R-CORE-01 | Not a wrapper around CLI scanners; shows intelligence & adaptability | §2; rubric 30% | ZE | Agent code + planner traces | DONE |
@@ -92,7 +92,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | R-ARC-01 | Prioritise vectors after recon + GRC criticality (no blind spraying) | §4A | ZE | Planner code + report | DONE |
 | R-ARC-02 | Track state, tokens, failed attempts across chain links | §4A | ZE | Agent state model | DONE |
 | R-ARC-03 | Context-aware payloads (HTML body / attr / JS / SQL / URL) | §4A | ZE | Reflection-context classifier + tests | DONE |
-| R-ARC-04 | Target interface: raw HTTP + headless browser (+ proxy) | §4B | ZE | `red/tools/` | DONE |
+| R-ARC-04 | Target interface: raw HTTP + headless browser (+ proxy) | §4B | ZE | `transport.py` (raw HTTP). Browser oracle is unit-tested only, not used by a live chain | WIP |
 | R-ARC-05 | Mobile/API traffic & conversational LLM endpoints | §4B | ZE | Mobile API routes + chatbot endpoints on NileCart, attacked over HTTP | DONE |
 | R-VER-01 | Programmatic proof: XSS via browser callback | §4C | ZE (HS review) | Oracle unit test | DONE |
 | R-VER-02 | Blind SQLi via boolean/time inference | §4C | ZE | Oracle unit test | DONE |
@@ -147,12 +147,12 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | B-TEL-03 | Open-source firewall/IDS (nftables / Suricata) | §2.1 | HS / KE | Suricata EVE parser | DONE |
 | B-TEL-04 | Windows / Active Directory telemetry | §2.1 | HS | Samba AD Kerberos logs + Windows EVTX parser | DONE |
 | B-TEL-05 | Linux telemetry (auth, syslog, auditd) | §2.1 | HS | Parser + tests | DONE |
-| B-TEL-06 | Unified log schema | §4A | HS | `integration/schemas/telemetry_event` | DONE |
+| B-TEL-06 | Unified log schema | §4A | HS | `Event` in `blue/app/triad_blue/schema.py` | DONE |
 | B-DET-01 | ML/LLM anomaly detection across platforms | §2.2 | HS (ZE review) | `ml.py` IsolationForest + RandomForest; confusion-matrix eval | DONE |
 | B-DET-02 | Automated alert contextualisation | §2.2 | HS | `triage.py`: summary + priority + next step per alert (Groq or offline), severity floor; test | DONE |
 | B-SOAR-01 | Vendor-neutral playbooks (one decision → many vendors) | §2.3, §4C | KE / HS | Adapter interface + FortiGate & Cisco adapters | DONE |
 | B-SOAR-02 | Auto-containment for low-impact actions without human | §2.3 | KE | Playbook test | DONE |
-| B-SIM-01 | ≥ 3 distinct multi-stage attacks: network, Windows/AD, Linux | §2.4; rubric 15% | HS / KE | `blue/attacks/` scripts + demo | DONE |
+| B-SIM-01 | ≥ 3 distinct multi-stage attacks: network, Windows/AD, Linux | §2.4; rubric 15% | HS / KE | `scripts/run_lab_scenarios.py`, `targets/lab/telemetry/generate.py` | DONE |
 
 ### Explainability & evaluation (§3) — mandatory
 
@@ -161,8 +161,8 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | B-XAI-01 | Every detection/classification/response carries an evidence-backed explanation | §3 | HS | Alert schema `explanation{evidence,features,reasoning}` | DONE |
 | B-XAI-02 | Confidence score kept separate from explanation | §3 | HS | Schema + UI | DONE |
 | B-XAI-03 | Response decisions traceable, auditable, justified (disable, isolate, block) | §3 | KE | Audit log | DONE |
-| B-EVAL-01 | Labeled test dataset | §3, §4B | HS | `data/blue/labeled/` | DONE |
-| B-EVAL-02 | Confusion matrix TP/TN/FP/FN + Precision, Recall, F1, Accuracy as a main result | §3 | HS | `blue/eval/` output in report body | DONE |
+| B-EVAL-01 | Labeled test dataset | §3, §4B | HS | Generated from a seed by `blue/app/triad_blue/dataset.py` | DONE |
+| B-EVAL-02 | Confusion matrix TP/TN/FP/FN + Precision, Recall, F1, Accuracy as a main result | §3 | HS | `blue/datasets/ml_evaluation_report.json`, report body | DONE |
 | B-EVAL-03 | Sensitivity vs false-alarm trade-off; unseen attacks without excessive FP/disruptive containment | §3 graded | HS | Threshold sweep / PR curve | DONE |
 | B-EVAL-04 | Concept drift: modified attack → flagged low-confidence or fails safe; blind-spot explained | §3 stretch | HS | Drift experiment | DONE |
 
@@ -179,7 +179,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | B-ARC-07 | OS-specific containment (Windows/AD vs Linux) | §4C | KE | Adapters | DONE |
 | B-ARC-08 | Human-in-the-loop approval for high-impact actions on high-criticality assets, explanation shown at approval | §4C | KE | Approval UI/API | DONE |
 | B-ARC-09 | Simulate T1558.003, T1110.003, T1053/T1548, T1557.002, T1071.004; evasion resilience | §4D | HS / KE | Attack scripts | DONE |
-| B-INT-01 | Ingest GRC asset criticality to weight severity | §4D, §5 | HS | Client + test | DONE |
+| B-INT-01 | Ingest GRC asset criticality to weight severity | §4D, §5 | HS | GRC tier drives the approval gate. It does not change alert severity yet | WIP |
 | B-INT-02 | Correlate `X-Exercise-Run-ID` traffic; validate virtual patches vs Red PoCs incl. chains | §4D | HS / ZE | Correlation test | DONE |
 | B-INT-03 | Export incidents to GRC (incident_id, exercise_run_id, target_asset, mitre_technique_id, mttd_sec, mttc_sec, mttr_sec, containment_action, residual_status) | §4D, §5 | KE | `POST /api/v1/incidents` | DONE |
 
@@ -214,7 +214,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 
 | ID | Requirement | Source | Owner | Evidence | Status |
 |---|---|---|---|---|---|
-| G-ING-01 | LLM + RAG ingestion of any uploaded regulatory PDF/document | P-I | RS | Upload endpoint + vector store | DONE |
+| G-ING-01 | LLM + RAG ingestion of any uploaded regulatory PDF/document | P-I | RS | Upload endpoint + in-memory TF-IDF index. No LLM is used | WIP |
 | G-ING-02 | Pre-loaded: ISO 27001, ISO 42001, PCI-DSS, GDPR, NIST SP 800, Egypt PDPL 151/2020 | §1 | RS | `grc/standards/` control catalogues | DONE |
 | G-ING-03 | Policy hierarchy generation (executive mandate → procedure) | P-I | RS | `governance.generate_policy_hierarchy` + endpoint (test) | DONE |
 | G-ING-04 | ISO 42001 / GDPR / PDPL governance of Red & Blue AI models | P-I | RS | `governance.default_ai_model_register` + endpoint (test) | DONE |
@@ -226,7 +226,7 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 | G-MAP-01 | Map controls across standards/regulations/frameworks | §3 | RS | Mapping API | DONE |
 | G-MAP-02 | Classify equivalent / overlapping / partial / framework-specific | §3 | RS | Mapping type enum + tests | DONE |
 | G-MAP-03 | Many-to-many control ↔ requirement | §3 | RS | Data model | DONE |
-| G-MAP-04 | Rationale + evidence per mapping; not keyword/text similarity alone | §3 | RS (ZE review) | LLM judge + cited clauses | DONE |
+| G-MAP-04 | Rationale + evidence per mapping; not keyword/text similarity alone | §3 | RS (ZE review) | Shared concept tags + rationale and cited clauses. No LLM judge | DONE |
 | G-MAP-05 | Gap detection (satisfies A, not fully B) | §3 | RS | Gap report | DONE |
 | G-MAP-06 | Map newly uploaded / unseen documents | §3 | RS | Demo | DONE |
 | G-MAP-07 | Traceability requirement → control → policy → evidence → risk | §3 | RS / RM | Trace view | DONE |
@@ -292,15 +292,15 @@ Owners: **ZE** Zeyad (Red lead) · **HS** Habiba (Blue lead) · **RS** Roqaia (G
 
 | ID | Requirement | Source | Owner | Evidence | Status |
 |---|---|---|---|---|---|
-| I-CTX-01 | One synthetic enterprise (NileCart): assets, services, identities, roles, dependencies, tiers, recovery reqs | §3A | KE / RM | `integration/seed/nilecart.yaml` | DONE |
+| I-CTX-01 | One synthetic enterprise (NileCart): assets, services, identities, roles, dependencies, tiers, recovery reqs | §3A | KE / RM | `integration/mocks/assets.json` | DONE |
 | I-CTX-02 | Red and Blue use the same asset identities from GRC | §3A | KE | Contract tests | DONE |
 | I-FLOW-01 | GRC → Red/Blue → GRC flow with meaningful downstream behaviour | §3B; 25% | KE | End-to-end test | DONE |
 | I-DATA-01 | Documented identifiers, timestamps, severity semantics, status transitions, ownership | §3C | KE | `integration/CONTRACTS.md` | DONE |
 | I-DATA-02 | Handle duplicate / delayed / missing / malformed / out-of-order events | §3C; 20% | KE | Idempotency + validation tests | DONE |
 | I-DATA-03 | Validated exchange; consumer can explain source & meaning of data | §3C | KE | `provenance` field in envelope | DONE |
 | I-OPS-01 | Trace risk/incident back to finding, telemetry, action, evidence | §3D | KE / RM | Trace view | DONE |
-| I-OPS-02 | AI conclusion vs verified observation vs human-approved decision visibly distinct | §3D | ALL | `assurance` field in envelope + UI badges | DONE |
-| I-FAIL-01 | Safe under service interruption, API failure, stale assets, duplicates, bad timestamps, partial availability | §4; 15% | KE | Failure-injection suite | DONE |
+| I-OPS-02 | AI conclusion vs verified observation vs human-approved decision visibly distinct | §3D | ALL | `assurance` field in every finding and incident. The console does not show it yet | WIP |
+| I-FAIL-01 | Safe under service interruption, API failure, stale assets, duplicates, bad timestamps, partial availability | §4; 15% | KE | Failure-injection suite, `test_event_updates.py`, `test_blue_api.py` (GRC down). Asset age (`updated_at`) is not checked | WIP |
 | I-ADV-01 | Closed-loop round: Red evades Blue, Blue detects/contains, GRC updates live | §4 | ZE / HS | Demo | DONE |
 | I-AI-01 | Explain model selection, prompts, context sources, evaluation, failure modes | §5 | ALL | `docs/ai-components.md` | DONE |
 | I-DEMO-01 | One continuous 5-step Purple scenario (GRC → Red → Blue → GRC → trace) | §7 | ALL | `scripts/demo_live.py` runs the full loop end to end; recording stays team | DONE |

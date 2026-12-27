@@ -210,7 +210,7 @@ def main(argv: list[str]) -> int:
             _show_risk("before", row)
             event = finding.to_event()
             try:
-                live_demo.publish(grc, "findings", event)
+                live_demo.warn_if_not_stored(live_demo.publish(grc, "findings", event))
             except live_demo.GRCRejected as e:
                 print(f"!! GRC rejected the finding: {e}; continuing with the rest.")
                 continue
@@ -266,7 +266,7 @@ def main(argv: list[str]) -> int:
         incident = live_demo.build_incident_event(alert, web, result, mttd_sec=detected - started,
                                                   mttc_sec=time.time() - started)
         try:
-            live_demo.publish(grc, "incidents", incident)
+            live_demo.warn_if_not_stored(live_demo.publish(grc, "incidents", incident))
         except live_demo.GRCRejected as e:
             print(f"!! {e}")
             return 1

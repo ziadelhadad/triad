@@ -1,5 +1,8 @@
 """Behavioural ML detector: feature extraction, fit/predict, explanation, and that ML recovers
 evasive attacks the rules miss. SHAP is optional — these tests pass with or without it."""
+from dataclasses import replace
+
+import numpy as np
 import pytest
 
 from blue.app.triad_blue.dataset import generate
@@ -55,3 +58,15 @@ def test_shap_contribution_belongs_to_its_feature():
     for name, value in got.items():
         assert value == pytest.approx(sv[FEATURES.index(name), 1], abs=1e-3)
     assert "n_web_attack" not in got  # constant 0 in this dataset
+
+
+def test_exercise_run_id_never_reaches_the_model():
+    """Same traffic with its own, a missing and a wrong run ID: same features, same trained-model answer."""
+    w, y = generate(400, seed=1337, hard=True)
+    ml = MLDetector().fit(w[:200], y[:200])
+    variants = [[[replace(e, exercise_run_id=run_id) for e in win] for win in w[200:]]
+                for run_id in ("EXR-20261228-DEMO", None, "EXR-19990101-XXXX")]
+    features = [np.vstack([featurize(win) for win in v]) for v in variants]
+    scores = [ml.clf.predict_proba(x) for x in features]
+    for x, s in zip(features[1:], scores[1:]):
+        assert np.array_equal(features[0], x) and np.array_equal(scores[0], s)

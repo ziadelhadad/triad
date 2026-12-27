@@ -1,17 +1,283 @@
 {
+  "id": "cyberpulseApprove",
   "name": "Cyber Pulse — Containment approval (glue)",
   "nodes": [
-    {"parameters": {"httpMethod": "POST", "path": "triad/approval"}, "name": "Webhook: pending_approval", "type": "n8n-nodes-base.webhook", "typeVersion": 1, "position": [240, 300], "webhookId": "triad-approval"},
-    {"parameters": {"conditions": {"string": [{"value1": "={{$json[\"action\"]}}", "value2": "pending_approval"}]}}, "name": "Is pending_approval?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 300]},
-    {"parameters": {"message": "=Approve containment {{$json[\"containment_action\"]}} on {{$json[\"target_asset\"]}}? Reason: {{$json[\"explanation\"][\"summary\"]}}"}, "name": "Request human approval", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [680, 220]},
-    {"parameters": {"url": "=http://blue-pipeline:8000/api/v1/containment/execute", "method": "POST", "sendBody": true, "jsonParameters": true}, "name": "On approve: execute", "type": "n8n-nodes-base.httpRequest", "typeVersion": 3, "position": [900, 220]}
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "triad/approval",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook: pending_approval",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "id": "webhook-pending_approval",
+      "webhookId": "triad-approval"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.status }}",
+              "operation": "equal",
+              "value2": "pending_approval"
+            }
+          ]
+        },
+        "combineOperation": "all"
+      },
+      "name": "Is pending_approval?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "id": "is-pending_approval"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({status: 'ignored', reason: 'not a pending_approval action'}) }}",
+        "options": {}
+      },
+      "name": "Reply: nothing to approve",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        680,
+        440
+      ],
+      "id": "reply-nothing-to-approve"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({status: 'pending_approval', decide_at: $execution.resumeUrl, action: $json.body.action, target: $json.body.target, target_asset: $json.body.target_asset, why: $json.body.explanation.summary}) }}",
+        "options": {}
+      },
+      "name": "Reply: pending",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        680,
+        220
+      ],
+      "id": "reply-pending"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 4,
+        "resumeUnit": "hours",
+        "options": {}
+      },
+      "name": "Wait for a person",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        220
+      ],
+      "id": "wait-for-a-person",
+      "webhookId": "triad-approval-decision"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.decision || '' }}",
+              "operation": "equal",
+              "value2": "approve"
+            },
+            {
+              "value1": "={{ ($json.body.approved_by || '').trim() }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        },
+        "combineOperation": "all"
+      },
+      "name": "Approved by name?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        220
+      ],
+      "id": "approved-by-name"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://blue-pipeline:8000/api/v1/containment/execute",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({action: $('Webhook: pending_approval').item.json.body.action, target: $('Webhook: pending_approval').item.json.body.target, vendor: $('Webhook: pending_approval').item.json.body.vendor, target_asset: $('Webhook: pending_approval').item.json.body.target_asset, explanation: $('Webhook: pending_approval').item.json.body.explanation, approved_by: $json.body.approved_by}) }}",
+        "options": {}
+      },
+      "name": "On approve: execute (simulated)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        120
+      ],
+      "id": "on-approve-execute-(simulated)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.decision || '' }}",
+              "operation": "equal",
+              "value2": "reject"
+            }
+          ]
+        },
+        "combineOperation": "all"
+      },
+      "name": "Rejected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        320
+      ],
+      "id": "rejected"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({status: 'rejected', decided_by: $json.body.approved_by || 'unnamed', executed: false}) }}",
+        "options": {}
+      },
+      "name": "Closed: rejected",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        240
+      ],
+      "id": "closed-rejected"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify({status: 'expired', reason: 'no valid decision was given', executed: false}) }}",
+        "options": {}
+      },
+      "name": "Closed: expired or invalid",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1560,
+        400
+      ],
+      "id": "closed-expired-or-invalid"
+    }
   ],
   "connections": {
-    "Webhook: pending_approval": {"main": [[{"node": "Is pending_approval?", "type": "main", "index": 0}]]},
-    "Is pending_approval?": {"main": [[{"node": "Request human approval", "type": "main", "index": 0}]]},
-    "Request human approval": {"main": [[{"node": "On approve: execute", "type": "main", "index": 0}]]}
+    "Webhook: pending_approval": {
+      "main": [
+        [
+          {
+            "node": "Is pending_approval?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is pending_approval?": {
+      "main": [
+        [
+          {
+            "node": "Reply: pending",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: nothing to approve",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: pending": {
+      "main": [
+        [
+          {
+            "node": "Wait for a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for a person": {
+      "main": [
+        [
+          {
+            "node": "Approved by name?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved by name?": {
+      "main": [
+        [
+          {
+            "node": "On approve: execute (simulated)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejected?": {
+      "main": [
+        [
+          {
+            "node": "Closed: rejected",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Closed: expired or invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
   "active": false,
   "settings": {},
-  "_note": "Glue only: approval + callback. Core containment logic stays in blue/app/triad_blue/soar.py."
+  "_note": "Glue only: the workflow stops until a person answers. The approval gate itself is in blue/app/triad_blue/soar.py."
 }

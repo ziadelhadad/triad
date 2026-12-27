@@ -30,3 +30,17 @@ def test_disable_account_routed_to_ad_not_firewall():
     ok = soar.act(action="disable_account", target="svc_sql", vendor="samba_ad",
                   asset_tier=3, protected=False, explanation=EXPL, approver="habiba")
     assert ok.status == "executed" and "samba-tool" in ok.command
+
+
+def test_unknown_asset_tier_needs_approval():
+    """Missing GRC data must not let a high-impact action through."""
+    r = default_soar().act(action="isolate_host", target="x", vendor="linux_host", asset_tier=None,
+                           protected=False, explanation=EXPL)
+    assert r.status == "pending_approval" and r.command is None
+
+
+def test_every_result_and_audit_entry_says_it_is_simulated():
+    soar = default_soar()
+    r = soar.act(action="block_ip", target="10.50.66.6", vendor="fortigate", asset_tier=3,
+                 protected=False, explanation=EXPL)
+    assert r.status == "executed" and r.simulated and soar.audit[-1]["simulated"]

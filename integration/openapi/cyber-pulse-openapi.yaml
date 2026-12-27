@@ -1,11 +1,14 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
   title: Cyber Pulse Cross-Course API (Red–Blue–GRC)
-  version: "1.0.0"
+  version: "1.1.0"
   description: >
     Frozen v1 contract for the Cyber Pulse platform. GRC serves these endpoints; Red and Blue are clients.
     Payload shapes are the authoritative JSON Schemas in integration/schemas/*.schema.json.
     Shared identifiers and conventions: see integration/CONTRACTS.md.
+    1.1 documents endpoints that already existed; the v1 payloads did not change.
+    integration/tests/test_openapi_contract.py fails when this file and the running API differ.
+    There is no login: names and roles in requests are recorded as given, not verified.
 servers:
   - url: http://grc-api:8000
     description: In-compose service address
@@ -16,6 +19,9 @@ tags:
   - name: findings
   - name: incidents
   - name: dashboard
+  - name: compliance
+  - name: governance
+  - name: risk acceptance
 paths:
   /health:
     get:
@@ -62,6 +68,11 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Rejection'}
+    get:
+      tags: [findings]
+      summary: List ingested findings (dashboard)
+      responses:
+        "200": {description: Finding payloads, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Finding'}}}}}
   /api/v1/incidents:
     post:
       tags: [incidents]
@@ -88,7 +99,7 @@ paths:
       tags: [dashboard]
       summary: Live risk register (inherent/residual per asset)
       responses:
-        "200": {description: Risk rows}
+        "200": {description: Risk rows, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/RiskRow'}}}}}
   /api/v1/mappings:
     get:
       tags: [dashboard]
@@ -102,6 +113,126 @@ paths:
     get: {tags: [dashboard], summary: Flagged compliance conflicts, responses: {"200": {description: Conflict list}}}
   /api/v1/spofs:
     get: {tags: [dashboard], summary: Single points of failure, responses: {"200": {description: SPOF list}}}
+  /api/v1/compliance/ingest-document:
+    post:
+      tags: [compliance]
+      summary: Map a regulatory document the platform has not seen before
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Send document or pdf_base64. If both are sent, document is used.
+              properties:
+                document: {type: string}
+                pdf_base64: {type: string, contentEncoding: base64}
+                framework_name: {type: string, default: UPLOADED}
+                target_framework: {type: string, default: ISO27001}
+      responses:
+        "200":
+          description: Requirements, mappings, gaps and conflicts
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IngestedDocument'}
+        "400": {description: No text was sent or the PDF could not be read, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        "415": {description: PDF support (pypdf) is not installed, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        "422": {description: No requirement units found, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /api/v1/risk/acceptance:
+    post:
+      tags: [risk acceptance]
+      summary: Ask for a residual risk to be accepted (stays pending)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [risk_id]
+              properties:
+                risk_id: {type: string, minLength: 1}
+                requested_by: {type: string, default: unknown}
+                rationale: {type: string}
+      responses:
+        "200": {description: Pending request, content: {application/json: {schema: {$ref: '#/components/schemas/RiskAcceptance'}}}}
+        "400": {description: risk_id is missing, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /api/v1/risk/acceptance/{acceptance_id}/approve:
+    post:
+      tags: [risk acceptance]
+      summary: Sign off as CISO or Risk Owner (role is stated by the caller, not authenticated)
+      parameters:
+        - {in: path, name: acceptance_id, required: true, schema: {type: string, pattern: '^RA-[0-9]{4,}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approved_by, role]
+              properties:
+                approved_by: {type: string, minLength: 1}
+                role: {type: string, description: 'CISO or Risk Owner, any letter case'}
+      responses:
+        "200": {description: Accepted. Repeating the call changes nothing., content: {application/json: {schema: {$ref: '#/components/schemas/RiskAcceptance'}}}}
+        "403": {description: No name or a role that may not sign, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        "404": {description: Unknown acceptance_id, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /api/v1/risk/acceptances:
+    get:
+      tags: [risk acceptance]
+      summary: All acceptance requests with their audit trail
+      responses:
+        "200": {description: Acceptance records, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/RiskAcceptance'}}}}}
+  /api/v1/csirt/escalation:
+    get:
+      tags: [governance]
+      summary: Escalation matrix, or one row for a severity
+      parameters:
+        - {in: query, name: severity, required: false, schema: {type: string}, description: 'critical, high, medium or low. An unknown value returns the medium row.'}
+      responses:
+        "200":
+          description: The full matrix, or one row with the regulatory deadlines
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/EscalationRow'}
+                  - {type: array, items: {$ref: '#/components/schemas/EscalationRow'}}
+  /api/v1/governance/policy-hierarchy:
+    get:
+      tags: [governance]
+      summary: Mandate, policy, standard and procedure drafts for one control
+      parameters:
+        - {in: query, name: control_id, schema: {type: string, default: A.9.4}}
+        - {in: query, name: framework, schema: {type: string, default: ISO27001}}
+      responses:
+        "200": {description: Four tiers. An unknown control returns a generic access-control draft., content: {application/json: {schema: {type: array, items: {type: object}}}}}
+  /api/v1/governance/ai-models:
+    get:
+      tags: [governance]
+      summary: Register of the platform's own AI models
+      responses:
+        "200": {description: Model entries, content: {application/json: {schema: {type: array, items: {type: object, required: [model_id, purpose, autonomy_boundary]}}}}}
+  /api/v1/governance/sla-audit:
+    post:
+      tags: [governance]
+      summary: Find vague wording in a supplier clause
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {clause: {type: string}}}}}
+      responses:
+        "200":
+          description: Audit result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [clause, has_measurable_commitment, vague_terms, enforceable, recommendation]
+                properties:
+                  clause: {type: string}
+                  has_measurable_commitment: {type: boolean}
+                  vague_terms: {type: array, items: {type: object}}
+                  enforceable: {type: boolean}
+                  recommendation: {type: string}
   /dashboard:
     get: {tags: [dashboard], summary: GRC operations dashboard (HTML), responses: {"200": {description: HTML page}}}
 components:
@@ -201,12 +332,87 @@ components:
         detected_at: {type: string, format: date-time}
     IngestResult:
       type: object
+      description: HTTP 200 alone does not mean the event was stored. Clients must read accepted.
+      required: [accepted, duplicate, event_id]
       properties:
-        accepted: {type: boolean}
-        duplicate: {type: boolean}
+        accepted: {type: boolean, description: true only when the event was stored}
+        duplicate: {type: boolean, description: this event_id was already received}
+        stale: {type: boolean, description: present and true when GRC already holds a newer version (by produced_at)}
         event_id: {type: string}
+        finding_id: {type: string}
+        incident_id: {type: string}
     Rejection:
       type: object
+      required: [detail]
       properties:
-        rejected: {type: boolean}
-        errors: {type: array, items: {type: string}}
+        detail:
+          type: object
+          required: [rejected, errors]
+          properties:
+            rejected: {type: boolean}
+            errors: {type: array, items: {type: string}}
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail: {type: string}
+    RiskRow:
+      type: object
+      required: [asset_id, name, title, tier, likelihood, impact, inherent, residual, band, drivers, findings, history]
+      properties:
+        asset_id: {type: string}
+        name: {type: string}
+        title: {type: string}
+        tier: {type: integer}
+        likelihood: {type: integer, minimum: 1, maximum: 5}
+        impact: {type: integer, minimum: 1, maximum: 5}
+        inherent: {type: number}
+        residual: {type: number}
+        band: {type: string, enum: [Low, Medium, High, Critical]}
+        drivers: {type: array, items: {type: string}}
+        findings: {type: integer}
+        history:
+          type: array
+          items:
+            type: object
+            required: [by, cause, score]
+            properties:
+              by: {type: string, enum: [grc, red, blue]}
+              cause: {type: string}
+              score: {type: number}
+    IngestedDocument:
+      type: object
+      required: [framework, target_framework, requirements, mappings, gaps, conflicts]
+      properties:
+        framework: {type: string}
+        target_framework: {type: string}
+        requirements: {type: array, items: {type: object, required: [control_id, title, concepts]}}
+        mappings: {type: array, items: {type: object}}
+        gaps: {type: array, items: {type: object}}
+        conflicts: {type: array, items: {type: object}}
+    RiskAcceptance:
+      type: object
+      required: [acceptance_id, risk_id, status, rationale, requested_by, requested_at, approved_by, approved_role, approved_at, audit]
+      properties:
+        acceptance_id: {type: string}
+        risk_id: {type: string}
+        status: {type: string, enum: [pending, accepted]}
+        rationale: {type: string}
+        requested_by: {type: string}
+        requested_at: {type: string, format: date-time}
+        approved_by: {type: [string, "null"], description: Name as given by the caller. No login checks it.}
+        approved_role: {type: [string, "null"]}
+        approved_at: {type: [string, "null"], format: date-time}
+        audit: {type: array, items: {type: object, required: [at, actor, action]}}
+    EscalationRow:
+      type: object
+      required: [severity, priority, notify_roles, notify_within, channel, action, escalate_to]
+      properties:
+        severity: {type: string}
+        priority: {type: string}
+        notify_roles: {type: array, items: {type: string}}
+        notify_within: {type: string}
+        channel: {type: string}
+        action: {type: string}
+        escalate_to: {type: string}
+        regulatory_breach_deadlines: {type: object}

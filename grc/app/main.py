@@ -62,6 +62,10 @@ def _errors(v: Draft202012Validator, doc: dict) -> list[str]:
     return [f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}" for e in v.iter_errors(doc)]
 
 
+def _when(event: dict) -> datetime:
+    return datetime.fromisoformat(event["produced_at"].upper().replace("Z", "+00:00"))
+
+
 def _ingest(event: dict, expected_type: str, payload_validator: Draft202012Validator, store: dict, key: str) -> dict:
     errs = _errors(ENVELOPE, event)
     if not errs and event["event_type"] != expected_type:
@@ -76,6 +80,11 @@ def _ingest(event: dict, expected_type: str, payload_validator: Draft202012Valid
     if payload["target_asset"] not in ASSETS:
         raise HTTPException(status_code=422, detail={"rejected": True, "errors": [f"unknown target_asset {payload['target_asset']}"]})
     SEEN_EVENTS.add(event["event_id"])
+    # Late delivery: an older version of a record must not replace the newer one we already hold.
+    held = store.get(payload[key])
+    if held and _when(event) < _when(held):
+        return {"accepted": False, "duplicate": False, "stale": True, "event_id": event["event_id"],
+                key: payload[key]}
     store[payload[key]] = {**event, "received_at": datetime.now(timezone.utc).isoformat()}
     return {"accepted": True, "duplicate": False, "event_id": event["event_id"], key: payload[key]}
 

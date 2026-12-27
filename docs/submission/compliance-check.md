@@ -4,7 +4,7 @@ As of 2026-12-26, on `main` (Cyber Pulse; GitHub repo and internal code names st
 working**, **what is built but not yet run**, and **what is still missing**. Docker-only lab, no
 EVE-NG (final team decision; see ADR-0001). Target enterprise: NileCart (synthetic).
 
-Matrix status: **148 DONE · 9 WIP · 13 TODO · 1 STRETCH** (`docs/requirements-traceability.md`); 181 tests pass.
+Matrix status: **143 DONE · 14 WIP · 14 TODO · 1 STRETCH** (`docs/requirements-traceability.md`); 226 tests pass.
 
 ---
 
@@ -15,10 +15,10 @@ run as Python (ASGI TestClient + pytest), not via `docker compose`.
 
 | Area | Evidence |
 |---|---|
-| **Full test suite** | **181 tests pass** across red/blue/grc/integration (`pytest -q`). |
+| **Full test suite** | **226 tests pass** across red/blue/grc/integration (`pytest -q`). |
 | **Red — live web chain** | Chain against a running NileCart (XSS → session hijack → BOLA → negative-qty checkout); all 4 stages oracle-**verified** end-to-end. |
 | **Red — LLM/prompt-injection chain (C1)** | Indirect injection via a poisoned product review → system-prompt + service-token extraction (canary oracle) → authenticated `/internal/v1/debug` → BOLA. All stages verified in `red/tests/test_llm_chain.py`; benign chat does **not** leak (regression test). |
-| **Blue — ML detector** | scikit-learn IsolationForest + RandomForest with SHAP attributions; confusion-matrix eval (`blue/datasets/build_ml_report.py` → `ml_evaluation_report.json`): ML-only P0.99/R0.92/F1 0.95/FPR0.01, hybrid P1.0/R0.74/FPR0, rules-only P0.72/R0.63. |
+| **Blue — ML detector** | scikit-learn IsolationForest + RandomForest with SHAP attributions; confusion-matrix eval (`blue/datasets/build_ml_report.py` → `ml_evaluation_report.json`): ML-only P1.00/R0.92/F1 0.96/FPR0.00, hybrid P1.00/R0.73/FPR0.00, rules-only P0.72/R0.63 (thresholds chosen on the test half, see `docs/DEFENSE_QA.md`). |
 | **Blue — honest eval** | Hard dataset slice (evasive low-and-slow attacks = FN, noisy benign = FP); `best_threshold` never picks a degenerate flag-all/none point. Headline on the hard slice is a realistic ~P0.65/R0.66/FPR0.34 with a real sweep trade-off. |
 | **Blue — lab scenarios** | All three detected from real parsers on generated vendor-format telemetry: S1 ARP spoof (T1557.002) + DNS tunnel (T1071.004); S2 password spray (T1110.003) + Kerberoasting (T1558.003); S3 SSH brute → sudo privesc (T1548.003) + cron persistence (T1053.003). `blue/tests/test_lab_scenarios.py`. |
 | **GRC — purple loop** | GRC→Red→Blue→GRC: risk rises 10→20 (Critical) on a verified finding, drops to Low after containment, AAR emitted. |

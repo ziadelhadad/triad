@@ -68,10 +68,13 @@ class SOARResult:
     action: str
     vendor: str
     target: str
+    # executed = the policy gate passed and the vendor command was produced. The adapters never send
+    # it to a device, so `simulated` stays True; there is no "verified on the device" state yet.
     status: str               # executed | pending_approval | skipped | error
     command: str | None = None
     approved_by: str | None = None
     reason: str | None = None
+    simulated: bool = True
 
 
 @dataclass
@@ -81,7 +84,9 @@ class SOAR:
 
     def act(self, *, action: str, target: str, vendor: str, asset_tier: int | None,
             protected: bool, explanation: dict, approver: str | None = None) -> SOARResult:
-        needs_approval = protected or (action in HIGH_IMPACT and (asset_tier or 4) <= 2)
+        # An unknown tier counts as critical: missing GRC data must never skip the approval gate.
+        critical = asset_tier is None or asset_tier <= 2
+        needs_approval = protected or (action in HIGH_IMPACT and critical)
         if needs_approval and not approver:
             res = SOARResult(action, vendor, target, "pending_approval",
                              reason="high-impact action on protected/critical asset awaits human sign-off")
@@ -105,7 +110,7 @@ class SOAR:
             "ts": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "action": res.action, "vendor": res.vendor, "target": res.target,
             "status": res.status, "approved_by": res.approved_by, "reason": res.reason,
-            "command": res.command, "explanation": explanation,
+            "command": res.command, "simulated": res.simulated, "explanation": explanation,
         })
 
 
